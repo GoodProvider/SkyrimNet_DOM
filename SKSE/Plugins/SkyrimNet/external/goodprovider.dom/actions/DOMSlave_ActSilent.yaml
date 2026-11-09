@@ -32,5 +32,24 @@ eligibilityRules:
           - DOMPlayerSlaveFaction
         comparisonOperator: ==
         expectedValue: 1
+      - decoratorName: get_faction_rank
+        arguments:
+          - currentActor
+          - SexLabAnimatingFaction
+        comparisonOperator: <
+        expectedValue: 1
+      - decoratorName: is_in_faction
+        arguments:
+          - currentActor
+          - OStimActorCountFaction
+        comparisonOperator: ==
+        expectedValue: false
+      - decoratorName: papyrus_util
+        arguments:
+          - "HasIntValue"
+          - currentActor
+          - "skyrimnet_sexlab_scene_actor_lock"
+        comparisonOperator: ==
+        expectedValue: false
     logicalOperator: AND
     required: true

@@ -16,14 +16,17 @@
         {% endif %}
     {% endif %}
     {% if dom_actor.loaded and existsIn(dom_actor, "arousal_factor") %}  
-        {% if dom_actor.arousal_factor <= 30 %}
-            {% set arousal_state = "not_aroused" %}
-        {% else %}
+        {# is_aroused_for is what makes an orgasm possible; arousal_factor alone can be high while it is impossible #}
+        {% if existsIn(dom_actor, "is_aroused_for") and dom_actor.is_aroused_for > 0 %}
             {% if dom_actor.arousal_factor > 80 %}
                 {% set arousal_state = "highly_aroused" %}
-            {% else %} 
+            {% else %}
                 {% set arousal_state = "moderately_aroused" %}
             {% endif %}
-        {% endif %} 
+        {% else if dom_actor.arousal_factor >= 100 %}
+            {% set arousal_state = "moderately_aroused" %}
+        {% else %}
+            {% set arousal_state = "not_aroused" %}
+        {% endif %}
     {% endif %}
 {% endif %}

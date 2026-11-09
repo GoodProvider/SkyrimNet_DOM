@@ -152,6 +152,21 @@ String Function KEY_PAIN_ABUSER() global
     return "skyrimnet_dom.pain_abuser"
 EndFunction
 
+; StorageUtil string on the slave: the Injury Engine source of the running pain punishment's last batch. DOM's own flag is
+; called whipping_active for any pain, so the prompts read this to name what is really happening (PainMethod).
+String Function KEY_PAIN_METHOD() global
+    return "skyrimnet_dom.pain_method"
+EndFunction
+
+Function MarkPainMethod(Actor slaveActor, String source) global
+    StorageUtil.SetStringValue(slaveActor, KEY_PAIN_METHOD(), source)
+EndFunction
+
+; What the running punishment is, for the prompts: the torture source, or "pain" for one Injury Engine did not report.
+String Function PainMethod(Actor slaveActor) global
+    return StorageUtil.GetStringValue(slaveActor, KEY_PAIN_METHOD(), "pain")
+EndFunction
+
 ; The actor that started the slave's running pain punishment, else fallback.
 Actor Function PainAbuserOr(Actor slaveActor, Actor fallback) global
     Actor abuser = StorageUtil.GetFormValue(slaveActor, KEY_PAIN_ABUSER(), None) as Actor
@@ -176,6 +191,7 @@ Bool Function EndStalePainPunishment(Actor slaveActor, DOM_Actor slave, Actor ab
     DOM_Mind mind = slave.mind
     if !mind.whipping_active
         StorageUtil.UnsetFloatValue(slaveActor, KEY_PAIN_START())
+        StorageUtil.UnsetStringValue(slaveActor, KEY_PAIN_METHOD())
         return false
     endif
     Float now = Utility.GetCurrentGameTime()
@@ -206,6 +222,7 @@ Bool Function EndStalePainPunishment(Actor slaveActor, DOM_Actor slave, Actor ab
     slave.EndWhipping(abuser)
     StorageUtil.UnsetFloatValue(slaveActor, KEY_PAIN_START())
     StorageUtil.UnsetFormValue(slaveActor, KEY_PAIN_ABUSER())
+    StorageUtil.UnsetStringValue(slaveActor, KEY_PAIN_METHOD())
     StorageUtil.UnsetIntValue(slaveActor, KEY_TORTURE_REASON_INDEX())
     StorageUtil.UnsetIntValue(slaveActor, KEY_TORTURE_DAMAGE())
     return true
@@ -213,9 +230,10 @@ EndFunction
 
 ; Every torture batch (OnInjuryTorture): restarts the idle timeout, so the punishment ends only after
 ; PAIN_PUNISH_TIMEOUT_SECONDS without another batch.
-Function MarkPainActivity(Actor slaveActor, Actor abuser) global
+Function MarkPainActivity(Actor slaveActor, Actor abuser, String source) global
     StorageUtil.SetFloatValue(slaveActor, KEY_PAIN_START(), Utility.GetCurrentGameTime())
     StorageUtil.SetFormValue(slaveActor, KEY_PAIN_ABUSER(), abuser)
+    MarkPainMethod(slaveActor, source)
 EndFunction
 
 ; Names the running pain punishment (no event) and marks it named for TortureReasonNamed.

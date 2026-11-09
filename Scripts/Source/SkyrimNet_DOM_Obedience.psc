@@ -4,7 +4,7 @@ import SkyrimNet_SexLab_Utilities
 ; Returns:
 ;  -1 ungated / native missing (caller executes and may OrderNarration)
 ;   0 refused (do not execute; refuse DN already emitted)
-;   1 obeyed, unified DN already emitted
+;   1 obeyed, unified DN already emitted (unless narrate=false)
 ;   2 obeyed sex, order RegisterEvent already emitted (SexLab DN owns the scene)
 
 Function Trace(String func, String msg, Bool Notification = false) global
@@ -26,7 +26,9 @@ Bool Function ShouldSkipEventNarration(Actor slave) global
 EndFunction
 
 ; rollObedience=false: LLM actions already decided the slave obeys; skip DOM WillObey.
-Int Function TryOrder(Actor superior, Actor slave, String kind, String actionDesc, Bool rollObedience = true) global
+; narrate=false: the LLM picked this action itself. "{superior} orders {slave}" would be false, and as a DN the slave
+; must answer it, which makes the LLM pick the same action again.
+Int Function TryOrder(Actor superior, Actor slave, String kind, String actionDesc, Bool rollObedience = true, Bool narrate = true) global
     if !slave
         return -1
     endif
@@ -85,14 +87,41 @@ Int Function TryOrder(Actor superior, Actor slave, String kind, String actionDes
         return 2
     endif
 
-    String obeyMsg = SkyrimNet_DOM_Native.MakeObeyNarration(superiorName, slaveName, actionDesc)
-    ; source=superior so DN attribution matches "{superior} orders {slave}…"
-    DirectNarration(obeyMsg, superior, slave)
+    if narrate
+        String obeyMsg = SkyrimNet_DOM_Native.MakeObeyNarration(superiorName, slaveName, actionDesc)
+        ; source=superior so DN attribution matches "{superior} orders {slave}…"
+        DirectNarration(obeyMsg, superior, slave)
+    endif
     if act
         act.RegisterObeyCommand(slave, superior, actionDesc)
     endif
     Trace("TryOrder", slaveName+" obeyed kind="+kind+" "+actionDesc)
     return 1
+EndFunction
+
+; TryOrder's obedience roll without its narration or punishment reason, for callers that report the outcome themselves.
+; True when there is nothing to roll against, like TryOrder's ungated path.
+Bool Function RollOrder(Actor superior, Actor slave, String kind) global
+    if !slave || !NativeReady()
+        return true
+    endif
+    DOM_Actor da = SkyrimNet_DOM_API.GetSlave("SkyrimNet_DOM_Obedience", "RollOrder", slave, false)
+    if !da || !da.mind
+        return true
+    endif
+    if !superior
+        superior = Game.GetPlayer()
+    endif
+    int reason = SkyrimNet_DOM_Native.KindReason(kind)
+    int facet = SkyrimNet_DOM_Native.KindFacet(kind)
+    int training = SkyrimNet_DOM_Native.KindTraining(kind)
+    ; pass all 6 args: DOM added choose_not, and defaults are filled at our compile time
+    Bool obeyed = da.mind.WillObey(reason, facet, training, 1.0, false, true)
+    if !obeyed
+        da.ChooseAnswerNo(superior)
+    endif
+    Trace("RollOrder", GetDisplayName(slave)+" kind="+kind+" obeyed="+obeyed)
+    return obeyed
 EndFunction
 
 Function RegisterRefusePunishment(Actor superior, Actor slave, String actionDesc) global
@@ -204,6 +233,56 @@ Function FillObedience(Int actor_obj, DOM_Mind mind) global
     JMap.setStr(obedience, "level", level)
     JMap.setInt(obedience, "refuse_pct", percent)
     JMap.setStr(obedience, "likely_refuses", likely)
+EndFunction
+
+; Estimated percent chance a spoken line passes DOM_Mind.IsNotRespectful, which is what picks DOM's "Respectful" voice
+; topics, the ones that say Master/Mistress. Must stay free of side effects, so it never calls IsNotRespectful, which
+; sets a punishment reason. 0.6 is the mod DOM passes for most topics. Ignores the warning/punishment second chances.
+Int Function RespectPercent(DOM_Mind mind) global
+    Float chance = mind.GetChanceRespectful() * 0.6
+    if chance < 0.0
+        chance = 0.0
+    elseif chance > 1.0
+        chance = 1.0
+    endif
+    Float respectful = 1.0 - (1.0 - chance) * (1.0 - mind.respect_training / 100.0)
+    if respectful < 0.0
+        respectful = 0.0
+    elseif respectful > 1.0
+        respectful = 1.0
+    endif
+    return (respectful * 100.0 + 0.5) as Int
+EndFunction
+
+String Function RespectLevel(Int percent) global
+    if percent >= 90
+        return "always"
+    elseif percent >= 60
+        return "usually"
+    elseif percent >= 30
+        return "sometimes"
+    endif
+    return "rarely"
+EndFunction
+
+; Writes actor_obj.owner_address for the final instructions. Skipped when the slave has no owner to address.
+; A title set in DOM's MCM keeps a trailing space, so it is trimmed here.
+Function FillOwnerAddress(Int actor_obj, DOM_Mind mind, DOM_Core DOM01) global
+    String title = DOM01.DOM04.GetOwnerTitle(mind)
+    int last = StringUtil.GetLength(title) - 1
+    if last >= 0 && StringUtil.GetNthChar(title, last) == " "
+        title = StringUtil.Substring(title, 0, last)
+    endif
+    if title == "" || title == "For sell" || title == "Masters"
+        return
+    endif
+    Int percent = RespectPercent(mind)
+    Int address = JMap.object()
+    JMap.setObj(actor_obj, "owner_address", address)
+    JMap.setStr(address, "title", title)
+    JMap.setStr(address, "bad_name", DOM01.DOM04.GetOwnerBadName(mind))
+    JMap.setStr(address, "level", RespectLevel(percent))
+    JMap.setInt(address, "respect_pct", percent)
 EndFunction
 
 ; First method/tag token; skip style/direction leftovers from older concatenations.

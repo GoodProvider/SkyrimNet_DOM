@@ -6,6 +6,7 @@
 - Long-term profiles: well-trained slaves can show as The Devoted, The Professional or The Hollowed.
 - When the LLM has a slave obey an order, the order now goes through. Before, Diary of Mine could roll again and refuse just after the slave agreed. Orders from the TargetMenu still roll.
 - A slave who is running away no longer starts a SexLab scene from a sex or masturbate order. The LLM's action can execute seconds after the slave agreed, and the scene used to override the escape.
+- Fixed: during sex, the LLM could keep choosing "be respectful" instead of reacting to the scene. Be respectful, be silent and cleaning are no longer offered during a scene, and an order the LLM chooses no longer narrates "{player} orders {slave}", which made the slave answer it and choose the same action again. Menu orders still narrate.
 
 ### Baths
 - TargetMenu bath me and bath you now run through `SkyrimNet_DOM_Bath.Drive`. Each of the three animation stages gets its own DirectNarration and holds until SkyrimNet's speech queue is empty.

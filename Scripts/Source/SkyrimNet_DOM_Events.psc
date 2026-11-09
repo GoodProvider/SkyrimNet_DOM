@@ -1107,13 +1107,14 @@ Event OnInjuryTorture(Form akAttacker, Form akVictim, String source, Int hits, S
     DOM_Mind mind = slave.mind
     SkyrimNet_DOM_API.EndStalePainPunishment(victim, slave, attacker)
     if !mind.whipping_active
+        SkyrimNet_DOM_API.MarkPainMethod(victim, source) ; before the start: its notification saves the actor JSON
         mind.StartPunishingByIndex(attacker, 0, "pain")
     endif
     Bool fresh = !SkyrimNet_DOM_API.TortureReasonNamed(victim, mind)
     Trace("OnInjuryTorture", attacker.GetDisplayName() + " -> " + victim.GetDisplayName() + " " + source + " hits:" + hits \
         + " active:" + mind.whipping_active + " reason:" + mind.whipping_reason + " trainer:" + mind.whipping_by_trainer \
         + " fresh:" + fresh)
-    SkyrimNet_DOM_API.MarkPainActivity(victim, attacker)
+    SkyrimNet_DOM_API.MarkPainActivity(victim, attacker, source)
     if fresh
         StartTortureReason(attacker, victim, mind)
     endif

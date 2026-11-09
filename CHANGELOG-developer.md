@@ -8,6 +8,8 @@ Requires SkyrimNet 0.25.0 (Beta 25) or later, SkyrimNet_SexLab 0.37.2 or later a
 - `SkyrimNet_DOM_Decorators.FillSlaveFields`: writes `obedience.*`; `is_obedient` is kept.
 - `SkyrimNet_DOM_Actions.GateSlave`: `PassDomRoll` when `rollObedience=false` and `gate != 0`, because DOM handlers such as `SetShouldBeRespectful` roll `WillObey` again.
 - `SkyrimNet_DOM_Actions.GateSlave`: returns 0 for kinds `sex` and `masturbate` when new `IsRunningAway` (`DOM_Core.IsFleeing`) is true. `StartScene_Nonconsensual_Two` skips `GateSlave`, so it checks `victim` directly.
+- `DOMSlave_ActRespectful`, `DOMSlave_ActSilent`, `DOMSlave_BeMyMaid`: ineligible during a scene (`SexLabAnimatingFaction`, `OStimActorCountFaction`, `skyrimnet_sexlab_scene_actor_lock`). They were the only `DOMOrder_Execute` actions without that lock.
+- `SkyrimNet_DOM_Obedience.TryOrder`: new `narrate` parameter (default true). `SkyrimNet_DOM_Actions.GateSlave` passes `rollObedience`, so LLM-chosen orders no longer send `{superior} orders {slave}` as a DirectNarration, which made the slave pick the same action again. `RegisterObeyCommand` still runs. The `gate < 0` narration in `DOMOrder_Execute` and `Wash_Execute` is removed for the same reason.
 - `0551_dom_instructions.prompt`: `obedience.*` branches for all 22 moods, three long-term profiles, with the old `is_obedient` branch as the fallback for older saved JSON.
 - `Headers_Source/DOM/DOM_Mind.psc` (local stub): added `MoodReactionFactor`, `HEXACO_Facets`, `HEXACO_InverseFacets`, `TRAINING_Stats`.
 

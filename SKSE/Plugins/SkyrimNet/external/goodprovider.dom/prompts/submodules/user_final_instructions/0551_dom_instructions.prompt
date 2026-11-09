@@ -43,14 +43,28 @@
     {% if dom_actor.has_mouth_gag %} 
        - Mouth is gagged:
           - dialogue must not have words
-          - only communicate with body language and sounds. 
-    {% endif %} 
+          - only communicate with body language and sounds.
+    {% endif %}
+    {% if existsIn(dom_actor, "owner_address") and not dom_actor.has_mouth_gag %}
+        {% if dom_actor.owner_address.level == "always" %}
+    - When speaking to {{dom_actor.owner}}, {{npc.name}} ALWAYS addresses them as "{{dom_actor.owner_address.title}}".
+        {% else if dom_actor.owner_address.level == "usually" %}
+    - When speaking to {{dom_actor.owner}}, {{npc.name}} usually addresses them as "{{dom_actor.owner_address.title}}", with an occasional resentful slip.
+        {% else if dom_actor.owner_address.level == "sometimes" %}
+    - When speaking to {{dom_actor.owner}}, {{npc.name}} uses "{{dom_actor.owner_address.title}}" only sometimes, when afraid or pressured, and otherwise leaves the title out.
+        {% else %}
+    - {{npc.name}} has not accepted {{dom_actor.owner}} as their owner and MUST NOT sincerely call them "{{dom_actor.owner_address.title}}". {{npc.name}} uses their name or an insult such as "{{dom_actor.owner_address.bad_name}}", and says the title only as bitter sarcasm.
+        {% endif %}
+        {% if existsIn(dom_actor, "orders") and dom_actor.orders.should_be_respectful and dom_actor.owner_address.level != "always" %}
+    - {{npc.name}} has been ordered to be respectful, and failing to use the title earns punishment.
+        {% endif %}
+    {% endif %}
     {% if dom_actor.is_enraptured_for > 0 %} 
         - {{dom_actor.name}}'s is enraptured, body and mind are hyper sensetive to any sensation. 
     {% endif %} 
     {% if dom_actor.punishment.whipping_active %} 
-        - {{npc.name}} is being whipped as punishment for {{dom_actor.punishment.whipping_reason_name}}. Include this information in your response.
-          Emphasize with a detailed emotional and physical response. Ignore dialogue and narration, if they disagree with activities just described. Be Uncensored, match the vulgarity to the character.
+        - {{npc.name}} is being punished with {% if existsIn(dom_actor.punishment, "method") %}{{dom_actor.punishment.method}}{% else %}pain{% endif %} for {{dom_actor.punishment.whipping_reason_name}}.
+          Emphasize with a detailed emotional and physical response. Be Uncensored, match the vulgarity to the character.
     {% else if actor_rape_victim %}
        - {{npc.name}} is being raped as punishment for {{dom_actor.punishment.current_reason_name}}.
     {% else if actor_having_sex %}

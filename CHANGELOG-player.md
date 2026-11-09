@@ -8,6 +8,7 @@ Requires SkyrimNet 0.25.0+ (Beta 25), SkyrimNet_SexLab 0.37.2+ and Magelight UI 
 - Well-trained slaves can show as The Devoted, The Professional or The Hollowed
 - When the AI has a slave obey, the order goes through. Menu orders can still be refused
 - A slave who starts running away keeps running, even if the AI had just agreed to a sex order
+- Fixed: during sex, a slave could keep promising to be respectful instead of reacting to the scene
 
 ### Baths
 - Bath me and bath you are now described as they happen, with a different description at each stage

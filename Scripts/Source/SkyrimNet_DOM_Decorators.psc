@@ -152,6 +152,7 @@ Function FillSlaveFields(Int actor_obj, Actor akActor, DOM_Actor slave, DOM_Mind
     JMap.setStr(actor_obj, "owner", owner)
     JMap.setInt(actor_obj, "is_obedient", mind.isObedient() as Int)
     SkyrimNet_DOM_Obedience.FillObedience(actor_obj, mind)
+    SkyrimNet_DOM_Obedience.FillOwnerAddress(actor_obj, mind, DOM01)
     JMap.setInt(actor_obj, "is_trainer", slave.is_trainer as Int)
     String title = slave.getTitle()
     if title != ""
@@ -179,6 +180,7 @@ Function FillSlaveFields(Int actor_obj, Actor akActor, DOM_Actor slave, DOM_Mind
     JMap.setStr(punishment, "next_reason", next_punishment_reason_name)
     JMap.setInt(punishment, "whipping_active", mind.whipping_active as Int)
     JMap.setStr(punishment, "whipping_reason_name", mind.whipping_reason_name)
+    JMap.setStr(punishment, "method", SkyrimNet_DOM_API.PainMethod(akActor))
     JMap.setStr(punishment, "current_reason_name", mind.current_punishment_reason_name)
 
     JMap.setInt(actor_obj, "is_in_love", mind.IsInLove() as Int)

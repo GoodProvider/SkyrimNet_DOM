@@ -59,7 +59,8 @@ Int Function GateSlave(Actor superior, Actor slave, String kind, String actionDe
         return 0
     endif
     ; LLM chose the action: no WillObey roll. Player menu clicks pass rollObedience=true.
-    Int gate =SkyrimNet_DOM_Obedience.TryOrder(superior, slave, kind, actionDesc, rollObedience)
+    ; Only menu clicks narrate the order: see TryOrder's narrate.
+    Int gate =SkyrimNet_DOM_Obedience.TryOrder(superior, slave, kind, actionDesc, rollObedience, rollObedience)
     ; Here, not in TryOrder: Menu's shower passes false but relies on DOM's own roll.
     if !rollObedience && gate != 0
         SkyrimNet_DOM_Obedience.PassDomRoll(slave)
@@ -554,7 +555,6 @@ Function Wash_Execute(Actor speaker, Actor superior, String who="yourself")
         return
     endif
     if gate < 0
-        DirectNarration(superior.GetDisplayName()+" orders "+speaker.GetDisplayName()+" to "+desc+".", superior, speaker)
         RegisterObeyCommand(speaker, superior, desc)
     endif
 
@@ -639,8 +639,6 @@ Function DOMOrder_Execute(Actor akTarget, String kind, String actionDesc, String
         return
     endif
     if gate < 0
-        ; no DLL / unknown kind: gate said nothing, so narrate the order like Menu.FinishOrder
-        DirectNarration(superior.GetDisplayName()+" orders "+akTarget.GetDisplayName()+" to "+actionDesc+".", superior, akTarget)
         RegisterObeyCommand(akTarget, superior, actionDesc)
     endif
     DOM_Keys keys = GetKeys()

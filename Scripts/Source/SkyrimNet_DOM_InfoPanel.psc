@@ -257,7 +257,7 @@ Function AddTrainingLove(int sections, DOM_Mind m) global
 EndFunction
 
 ; ---- Enjoyment (slave + trainer, opt-in): the terms of Handler_DOM.EstimateChance, the
-; per-roll chance and the HUD's DOM meter (Handler_DOM.OrgasmMeter), so the numbers match the HUD.
+; per-roll chance and the engine's DOM level (Handler_DOM.DomLevel), so the numbers match the HUD.
 
 Function AddEnjoyment(int sections, DOM_Mind m, SkyrimNet_SexLab_Handler_DOM handler, Actor akActor) global
     int en = AddSection(sections, "bars", "Enjoyment", "rose")
@@ -295,7 +295,7 @@ Function AddEnjoyment(int sections, DOM_Mind m, SkyrimNet_SexLab_Handler_DOM han
         chance = 1.0
     endif
     AddBar(en, "Orgasm chance", chance * 100.0, Math.Floor(chance * 100.0 + 0.5) + "%")
-    AddBar(en, "Enjoyment", handler.OrgasmMeter(akActor))
+    AddBar(en, "Enjoyment", handler.DomLevel(akActor))
 EndFunction
 
 ; ---- Slaver skills (trainer + slaver): mind values, faction ranks without a mind ----

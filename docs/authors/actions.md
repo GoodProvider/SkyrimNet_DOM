@@ -133,7 +133,7 @@ Most movement / pose / sex / punish actions also require the speaker is free:
 
 Category parents (`SkyDOM_Be_Told.yaml`, `SkyDOM_Pose.yaml`, `DOMSLAVE_Sexual_Activities.yaml`, …) often define the shared lock stack — keep children aligned.
 
-Tighten rules for scene actions; keep social `Be_` rules lighter when appropriate.
+Tighten rules for scene actions; keep social `Be_` rules lighter when appropriate. Any uncategorized action a slave could pick mid-scene needs the SexLab, OStim and scene-lock checks: `DOMSlave_ActRespectful` once lacked them and displaced the slave's reactions to sex.
 
 ### Papyrus eligibility helpers
 
