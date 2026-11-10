@@ -1,0 +1,78 @@
+{# Decision template: does a DOM slave's latest line (speech, its *action* narration, or a narration about the
+   slave) imply a punishable act? Sent by SkyrimNet_DOM.dll (Punish/PunishDecision.cpp) through
+   PublicSendCustomDecisionToLLM after each line a slave (DOMPlayerSlaveFaction rank 1) speaks.
+   Rendered into a decisions request, never into chat messages.
+
+   Context pushed by the game: slave_uuid, slave_name, superior_uuid, superior_name, superior_is_player, line.
+   Keys are read back by the game: each key is a punishment_reason.json token with spaces as underscores
+   (didnt_obey -> "didnt obey"); `none` adds nothing. Keep keys in sync with
+   SKSE/Plugins/SkyrimNet_DOM/punishment_reason.json.
+   Leaving out Master / Mistress is `being_disrespectful` (index 13), as in DOM: DOM_Mind.IsNotRespectful sets
+   reason 13 when a slave ordered to be respectful fails its per-line respect roll. #}
+{% set _slave = decnpc(slave_uuid) %}
+[ state slave ]
+{{ slave_name }}, {{ _slave.gender }} {{ _slave.race }}, a slave of Diary of Mine.
+{{ render_character_profile("short_inline", slave_uuid) }}
+[ end state ]
+
+{% set _dom_npc.UUID = slave_uuid %}
+{% set _dom_npc.name = slave_name %}
+{% set _dom_args.npc = _dom_npc %}
+[ state dom_instructions ]
+{{ render_template("submodules\\user_final_instructions\\0551_dom_instructions", _dom_args) }}
+[ end state ]
+
+[ state superior ]
+{{ superior_name }}{% if superior_is_player %} (the player){% endif %}, {{ slave_name }}'s superior.
+[ end state ]
+
+[ state line ]
+{{ line }}
+[ end state ]
+
+[ question reason choice ]
+Does the last dialogue or narration of {{ slave_name }}'s actions (`line`) imply {{ slave_name }} did any of the following? Text between *asterisks* is narration of what {{ slave_name }} does; the rest is what {{ slave_name }} says.
+Judge only what `line` itself shows, not what {{ slave_name }} might do later. `dom_instructions` say what {{ slave_name }} has been ordered to do (silence, respect, poses, chores) and how a slave must behave. Pick the single closest act. When nothing in `line` is clearly punishable, pick none.
+[ criteria ]
+begging_to_stop: {{ slave_name }} begged {{ superior_name }} to stop
+covering_self: {{ slave_name }} covered their body when ordered not to
+cowering: {{ slave_name }} cowered or shrank away from {{ superior_name }}
+crying: {{ slave_name }} cried or sobbed in front of {{ superior_name }}
+talking: {{ slave_name }} talked when they were ordered to be silent
+yelling: {{ slave_name }} raised their voice or shouted at {{ superior_name }}
+struggling: {{ slave_name }} struggled or fought against {{ superior_name }}
+posture_correction: {{ slave_name }} slouched or broke the posture they must keep
+being_a_bad_slave: {{ slave_name }} generally failed to behave as a good slave should
+being_a_bad_maid: {{ slave_name }} neglected or botched their domestic duties
+being_jealous: {{ slave_name }} showed jealousy over {{ superior_name }}'s attention to someone else
+being_angry: {{ slave_name }} showed an angry or insolent expression or tone
+being_disrespectful: {{ slave_name }} insulted, mocked or showed disrespect toward {{ superior_name }}, or, while ordered to be respectful, addressed {{ superior_name }} without their title (Master or Mistress)
+didnt_fight: {{ slave_name }} refused to fight when ordered to
+didnt_pose: {{ slave_name }} did not take or hold the pose they were ordered into
+didnt_wait: {{ slave_name }} left or moved when they were ordered to wait
+didnt_listen: {{ slave_name }} ignored what {{ superior_name }} just told them
+didnt_obey: {{ slave_name }} openly refused or disobeyed a direct order
+didnt_masturbate: {{ slave_name }} failed to masturbate properly when told to
+refusing_to_masturbate: {{ slave_name }} refused to masturbate when ordered to
+refusing_to_have_sex: {{ slave_name }} refused {{ superior_name }}'s sexual demands
+refusing_to_strip: {{ slave_name }} refused to remove their clothes when ordered to
+not_stripping_well_enough: {{ slave_name }} stripped too slowly or reluctantly
+breaking_restraints: {{ slave_name }} tried to break, slip or tamper with their restraints
+running_away: {{ slave_name }} tried to flee or escape from {{ superior_name }}
+moaning: {{ slave_name }} moaned without permission
+orgasming: {{ slave_name }} had an orgasm without permission
+refusing_to_bath: {{ slave_name }} refused to wash themselves when commanded to
+refusing_to_shower: {{ slave_name }} refused to shower when commanded to
+being_dirty: {{ slave_name }} is too dirty for {{ superior_name }}'s standards
+being_a_bad_worker: {{ slave_name }} shirked or botched the work they were given
+being_too_slow: {{ slave_name }} was too slow carrying out a task
+not_walking_on_four: {{ slave_name }} stood up or refused to crawl on all fours when ordered to
+refusing_to_give_a_bath: {{ slave_name }} refused to bathe {{ superior_name }} or another when ordered to
+being_a_bad_whore: {{ slave_name }} failed in their duties as a whore
+refusing_to_kiss: {{ slave_name }} refused to kiss when ordered to
+refusing_a_bodycheck: {{ slave_name }} refused to submit to a body inspection
+being_a_bad_slaver: {{ slave_name }} failed to manage or discipline other slaves properly
+being_a_useless_trainer: {{ slave_name }} failed to train other slaves properly
+none: No, the slave did not.
+[ end criteria ]
+[ end question ]

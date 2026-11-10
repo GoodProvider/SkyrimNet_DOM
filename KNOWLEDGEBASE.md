@@ -232,3 +232,7 @@ See the short list in [AGENTS.md](AGENTS.md). Expand here when a session proves 
 ## Blank static action value fails registration (2026-11-07)
 
 A `static` entry in `parameterMapping` with a blank `value:` is YAML null. SkyrimNet (seen on 0.30.0) still logs `Successfully loaded action` and `Cached action` for the file, then refuses it at registration: `ActionLibrary.cpp:599 RegisterPapyrusQuestAction: Static parameter N missing 'value' field`, followed by `CustomActionManager.cpp:214 Failed to register action`. The index N counts every `parameterMapping` entry from 0. The action never reaches the LLM. Write `value: ""` for an empty string, which registers normally. Search the action folder for lines where `value:` has nothing after it before shipping.
+
+## Papyrus has no dialogue callback (2026-11-10)
+
+Reacting to each line an NPC speaks needs C++: `PublicRegisterEventCallback` (PublicAPI v5+) on `dialogue` / `dialogue_npc` / `dialogue_background` / `direct_narration`. SkyrimNet YAML triggers can't call Papyrus, and `SkyrimNetApi.psc` has no event hook. The callback runs on SkyrimNet's ThreadPool: copy the FormIDs and text, then `AddTask` before touching `RE::`. `SendCustomDecisionToLLM` exists in Papyrus too, but its trigger has to come from somewhere. `SkyrimNet_DOM.dll` `PunishDecision` follows SkyrimNet_SexLab's `StrategyDecision.cpp`.

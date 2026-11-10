@@ -40,6 +40,8 @@ target_compile_features(${PROJECT_NAME} PRIVATE cxx_std_23)
 target_precompile_headers(${PROJECT_NAME} PRIVATE src/PCH.h)
 target_include_directories(${PROJECT_NAME} PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    # SkyrimNet devkit CppAPI (PublicAPI.h, MIT): decision model + event callbacks (Punish/PunishDecision.cpp)
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../SkyrimNet devkit/CppAPI"
 )
 
 if(MSVC)

@@ -1,0 +1,1 @@
+no logs copied: design/implementation session, no runtime logs needed (no loose files in logs/ to move)

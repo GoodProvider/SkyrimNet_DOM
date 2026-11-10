@@ -8,7 +8,7 @@ See also: [actions.md](actions.md) · [prompts.md](prompts.md) · [../developers
 
 1. **DOM indexes** — `Data/SKSE/Plugins/StorageUtilData/Diary Of Mine/PunishmentReasons.json` loaded at Setup into `punishment_to_index` ([`SkyrimNet_DOM_Main.psc`](../../Scripts/Source/SkyrimNet_DOM_Main.psc)).
 2. **SkyrimNet map** — [`SKSE/Plugins/SkyrimNet_DOM/punishment_reason.json`](../../SKSE/Plugins/SkyrimNet_DOM/punishment_reason.json) registers each `reason` (and each `alias`) → `index` + narration `description`.
-3. **YAML / Papyrus** — refuse / punish-other / some scene fails call `SkyrimNet_DOM_Actions.AddPunishmentReason` → `SkyrimNet_DOM_API.AddPunishmentReason`.
+3. **Decision model / Papyrus** — after each line a slave speaks, `SkyrimNet_DOM.dll` asks the decision template `prompts/decisions/dom/slave_misbehaved` whether the line implies a reason (see [Decision model](#decision-model)); an answer reaches `SkyrimNet_DOM_Events.OnPunishReasonDecision` → `SkyrimNet_DOM_API.AddPunishmentReason`. Papyrus order / scene paths (`StopScene_Masturbate`, `Words_Execute`, `DOMOrder_Execute` refusals) call `SkyrimNet_DOM_API.AddPunishmentReason` directly.
 4. **DOM** — `slave.mind.AddNextPunishmentReason(index)`.
 5. **SkyrimNet** — `RegisterEvent("Reason to Punish", msg, slave, superior)` (not Direct Narration).
 
@@ -50,29 +50,26 @@ From [`punishment_reason.json`](../../SKSE/Plugins/SkyrimNet_DOM/punishment_reas
 
 Empty/missing description falls back to a generic “refused to obey … command to \<reason\>” sentence in the API.
 
-## Helper prompt
+## Decision model
 
-[`dom_punishment_reason.prompt`](../../SKSE/Plugins/SkyrimNet/external/goodprovider.dom/prompts/helpers/dom_punishment_reason.prompt) is a pipe-separated allowlist for the LLM. Keep it in sync when you add or rename reasons the model must choose.
+Reasons a slave earns by what it says or does are not LLM actions. [`slave_misbehaved.prompt`](../../SKSE/Plugins/SkyrimNet/external/goodprovider.dom/prompts/decisions/dom/slave_misbehaved.prompt) is a SkyrimNet decision template (JEV or another `decisions` provider). `SkyrimNet_DOM.dll` (`Punish/PunishDecision.cpp`) sends it after every `dialogue` / `dialogue_npc` / `dialogue_background` line and every `direct_narration` that a slave (`DOMPlayerSlaveFaction` rank 1) originates:
 
-## YAML entry points
+- Question: "Does the last dialogue or narration of the slave's actions imply the slave did any of the following?" One `choice` criterion per reason; the key is the token with spaces as underscores (`didnt_obey`), plus `none: No, the slave did not.`
+- Answer other than `none` → ModEvent `SkyrimNet_DOM_PunishReason` (strArg `"<token>|<superior FormID>"`, sender = slave) → `OnPunishReasonDecision`. Superior = the line's target when it is not a slave, else the player.
+- Skipped while `ArmSkip` is armed (DOM's own refuse / obey narration already carries its reason), for 10 s after an accepted reason, and when setting `dom.events.punish_decision` is off. One request per slave in flight; a newer line asks once more afterwards.
+- No decisions provider: one warning in `SkyrimNet_DOM.log`, nothing asked until the next load.
+- Leaving out Master / Mistress is `being disrespectful` (13), as in DOM (`DOM_Mind.IsNotRespectful` sets 13 when a slave ordered to be respectful fails its per-line roll).
 
-| Action | Role |
-|--------|------|
-| `DOMSlave_Refused.yaml` / sex refused | Passes `reason` into `AddPunishmentReason` |
-| `DOMSlave_AddPunishmentReason.yaml` | Free-form / other reasons |
-| Scene helpers | May inject fixed reasons (e.g. `didnt obey`, `didnt listen`) |
-
-Parameter names must match Papyrus (`reason`, `rejector`, `superior`). Stay within the [8-parameter YAML limit](actions.md).
+The old reason-only actions (`DOMSlave_AddPunishmentReason`, `DOMSlave_Refused`, `DOMSlave_Sexual_Activities_Refused_Sex`, `DOMSLAVE_Sexual_Activities_Refused`) ship with `enabled: false`.
 
 ## Checklist: add a reason
 
 1. Confirm the reason exists (or will exist) in DOM’s `PunishmentReasons.json` and note its **index**.
 2. Add an object to `punishment_reason.json` with matching `index`, clear `reason`, optional `aliases`, and a `description` that reads well after the slave’s name.
-3. Append the canonical token (and any aliases you want the LLM to use) to `dom_punishment_reason.prompt`.
-4. Point refuse / other YAML `description` or `parameterMapping` at the new token if needed.
-5. In-game: trigger refuse/other, confirm log shows the resolved index and a `Reason to Punish` event — not a silent `"no reason"` fallback.
+3. Add a criterion to `prompts/decisions/dom/slave_misbehaved.prompt`: key = the token with spaces as underscores, one sentence. A token with characters other than letters and spaces needs an alias equal to its key with underscores turned back into spaces.
+4. In-game: have a slave say something that implies it; `SkyrimNet_DOM.log` shows `PunishDecision: ... -> <token>`, the Papyrus log the resolved index and a `Reason to Punish` event — not a silent `"no reason"` fallback.
 
-YAML-only changes are not enough without a valid index and JSON registration.
+Template-only changes are not enough without a valid index and JSON registration.
 
 ## Tips
 

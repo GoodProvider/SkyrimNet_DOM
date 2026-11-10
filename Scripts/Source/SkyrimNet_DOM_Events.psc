@@ -193,6 +193,7 @@ Function Register_Events(Quest DOM01)
     RegisterForModEvent("HookAnimationEnd", "SexLab_AnimationEnd")
 
     Register_Gestures()
+    Register_PunishDecision()
 
     SeedCaptureNarrated()
     UnregisterForUpdate()
@@ -394,6 +395,53 @@ Function Register_Gestures()
     RegisterForModEvent("SkyrimNet_DOM_Gesture", "OnGesture")
     Trace("Register_Gestures", "registered")
 EndFunction
+
+; ----------------------------------
+; Punishment reasons from the decision model (SkyrimNet_DOM.dll PunishDecision)
+; ----------------------------------
+; The DLL asks prompts/decisions/dom/slave_misbehaved after each slave line; replaces the reason-only YAML actions.
+Function Register_PunishDecision()
+    UnregisterForModEvent("SkyrimNet_DOM_PunishReason")
+    if !SkyrimNet_DOM_Obedience.NativeReady()
+        Trace("Register_PunishDecision", "SkyrimNet_DOM.dll missing, punishment decisions off")
+        return
+    endif
+    SkyrimNet_DOM_Native.PunishDecisionSetFaction(main.d_api.DOMPlayerSlaveFaction)
+    ApplyPunishDecisionConfig()
+    RegisterForModEvent("SkyrimNet_DOM_PunishReason", "OnPunishReasonDecision")
+    Trace("Register_PunishDecision", "registered")
+EndFunction
+
+Function ApplyPunishDecisionConfig()
+    if !main || !SkyrimNet_DOM_Obedience.NativeReady()
+        return
+    endif
+    SkyrimNet_DOM_Native.PunishDecisionSetEnabled(main.punish_decision_enabled)
+EndFunction
+
+; strArg = "<reason token>|<superior FormID, decimal>", sender = slave
+Event OnPunishReasonDecision(String eventName, String strArg, Float numArg, Form sender)
+    Actor slaveActor = sender as Actor
+    if slaveActor == None || !main.punish_decision_enabled
+        return
+    endif
+    String reason = strArg
+    Actor superior = None
+    int bar = StringUtil.Find(strArg, "|")
+    if bar >= 0
+        reason = StringUtil.Substring(strArg, 0, bar)
+        superior = Game.GetForm(StringUtil.Substring(strArg, bar + 1) as int) as Actor
+    endif
+    if superior == None
+        superior = player
+    endif
+    DOM_Actor slave = SkyrimNet_DOM_API.GetSlave("SkyrimNet_DOM_Events", "OnPunishReasonDecision", slaveActor, false)
+    if slave == None
+        return
+    endif
+    Trace("OnPunishReasonDecision", slaveActor.GetDisplayName()+" reason:"+reason+" superior:"+superior.GetDisplayName())
+    SkyrimNet_DOM_API.AddPunishmentReason("SkyrimNet_DOM_Events", "OnPunishReasonDecision", superior, slaveActor, slave, reason)
+EndEvent
 
 Function ApplyGestureConfig()
     if !main || !SkyrimNet_DOM_Obedience.NativeReady()

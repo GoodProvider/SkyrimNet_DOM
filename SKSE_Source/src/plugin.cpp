@@ -3,6 +3,7 @@
 #include "Gestures/GestureWatch.h"
 #include "Obedience/DomObedience.h"
 #include "Papyrus/Bridge.h"
+#include "Punish/PunishDecision.h"
 
 namespace {
     void OnSKSEMessage(SKSE::MessagingInterface::Message* a_msg) {
@@ -10,10 +11,14 @@ namespace {
             return;
         }
         switch (a_msg->type) {
+            case SKSE::MessagingInterface::kDataLoaded:
+                SkyrimNetDOM::PunishDecision::Install();
+                break;
             case SKSE::MessagingInterface::kPreLoadGame:
             case SKSE::MessagingInterface::kNewGame:
                 SkyrimNetDOM::Obedience::ClearSkipTable();
                 SkyrimNetDOM::Gestures::ClearCooldowns();
+                SkyrimNetDOM::PunishDecision::Reset();
                 break;
             default:
                 break;

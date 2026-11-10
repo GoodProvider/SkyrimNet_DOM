@@ -2,6 +2,15 @@ https://github.com/GoodProvider/SkyrimNet_DOM/releases/tag/0.3.0
 
 Requires SkyrimNet 0.25.0 (Beta 25) or later, SkyrimNet_SexLab 0.37.2 or later and Magelight UI 0.30.1 or later.
 
+## Unreleased
+### Punishment reasons from the decision model
+- New `SKSE_Source/src/Punish/PunishDecision.{h,cpp}`: first SkyrimNet PublicAPI use in the DLL (v12+; `CMakeLists.txt` adds `../../SkyrimNet devkit/CppAPI`). Registers `dialogue`, `dialogue_npc`, `dialogue_background`, `direct_narration` callbacks; for a `DOMPlayerSlaveFaction` rank-1 originator it sends decision `dom/slave_misbehaved` and, for an answer other than `none`, ModEvent `SkyrimNet_DOM_PunishReason` (strArg `"<token>|<superior FormID>"`, sender = slave). Skips armed `ArmSkip` slaves, 10 s cooldown after a reason, one request in flight per slave, `no_decisions_route` latch until the next load.
+- New `prompts/decisions/dom/slave_misbehaved.prompt`: one `choice` criterion per reason token (spaces as underscores) plus `none`.
+- `SkyrimNet_DOM_Native.psc` / `Papyrus/Bridge.cpp`: `PunishDecisionSetFaction`, `PunishDecisionSetEnabled`.
+- `SkyrimNet_DOM_Events.psc`: `Register_PunishDecision`, `ApplyPunishDecisionConfig`, `OnPunishReasonDecision` → `SkyrimNet_DOM_API.AddPunishmentReason`. `SkyrimNet_DOM_Main.psc`: `punish_decision_enabled` from `dom.events.punish_decision` (new bool in the settings manifest, default true).
+- `DOMSlave_AddPunishmentReason`, `DOMSlave_Refused`, `DOMSlave_Sexual_Activities_Refused_Sex`, `DOMSLAVE_Sexual_Activities_Refused`: `enabled: false`. `0551_dom_instructions.prompt`: dropped the two "ALWAYS CHOOSE ..._Refused" lines. Removed `prompts/helpers/dom_punishment_reason.prompt` (nothing rendered it).
+- PAH Diary of Mine review: `punishment_reason.json` matches DOM 8.5.6d `PunishmentReasons.json`. A missing Master / Mistress is already DOM reason 13 `being disrespectful` (`DOM_Mind.IsNotRespectful`), so no new reason; the decision's `being_disrespectful` criterion covers it.
+
 ## 0.3.0
 ### Obedience
 - `SkyrimNet_DOM_Obedience`: new `RefusePercent`, `RefuseLevel`, `AddLikelyRefusal`, `FillObedience` (no `WillObey` call) and `PassDomRoll`. Level thresholds 15/40/70 on the `generic` kind; `likely_refuses` lists `sex`, `respectful`, `naked`, `pose` at 50% or more.

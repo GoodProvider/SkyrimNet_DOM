@@ -2,6 +2,7 @@
 
 #include "Gestures/GestureWatch.h"
 #include "Obedience/DomObedience.h"
+#include "Punish/PunishDecision.h"
 
 namespace SkyrimNetDOM::Papyrus {
     namespace {
@@ -77,6 +78,14 @@ namespace SkyrimNetDOM::Papyrus {
         void GestureSetDebug(RE::StaticFunctionTag*, bool a_debug) {
             Gestures::SetDebug(a_debug);
         }
+
+        void PunishDecisionSetFaction(RE::StaticFunctionTag*, RE::TESFaction* a_faction) {
+            PunishDecision::SetFaction(a_faction);
+        }
+
+        void PunishDecisionSetEnabled(RE::StaticFunctionTag*, bool a_enabled) {
+            PunishDecision::SetEnabled(a_enabled);
+        }
     }
 
     bool Register(RE::BSScript::IVirtualMachine* a_vm) {
@@ -98,6 +107,8 @@ namespace SkyrimNetDOM::Papyrus {
         a_vm->RegisterFunction("GestureSetFaction", kScriptName, GestureSetFaction);
         a_vm->RegisterFunction("GestureSetEnabled", kScriptName, GestureSetEnabled);
         a_vm->RegisterFunction("GestureSetDebug", kScriptName, GestureSetDebug);
+        a_vm->RegisterFunction("PunishDecisionSetFaction", kScriptName, PunishDecisionSetFaction);
+        a_vm->RegisterFunction("PunishDecisionSetEnabled", kScriptName, PunishDecisionSetEnabled);
         SKSE::log::info("Registered {} Papyrus functions", kScriptName);
         return true;
     }

@@ -148,9 +148,7 @@ YAML faction rules alone are not enough for those actions.
 
 ## Punishment reasons
 
-Refuse / punish-other actions pass a `reason` string into `AddPunishmentReason`. Full checklist: [punishment.md](punishment.md).
-
-Short version: strings must resolve via `punishment_reason.json` + DOM indexes + `dom_punishment_reason.prompt`. YAML-only changes are not enough.
+Reasons are not YAML actions any more: SkyrimNet's decision model picks them from each slave line (`prompts/decisions/dom/slave_misbehaved.prompt`, `SkyrimNet_DOM.dll`). Don't add an action that only adds a reason. Full checklist: [punishment.md](punishment.md).
 
 ## Disable vs delete
 

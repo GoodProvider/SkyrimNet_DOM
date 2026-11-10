@@ -1,5 +1,7 @@
 customCategory: SkyDOM_Be
 name: DOMSLAVE_Sexual_Activities_Refused
+# Replaced by the decision model (prompts/decisions/dom/slave_misbehaved, SkyrimNet_DOM.dll PunishDecision).
+enabled: false
 description: "You refuse to listen to [Superior]"
 questEditorId: SkyrimNet_DOM
 scriptName: SkyrimNet_DOM_Actions

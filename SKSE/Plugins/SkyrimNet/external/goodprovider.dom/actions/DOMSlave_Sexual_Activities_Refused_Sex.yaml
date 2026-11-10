@@ -1,5 +1,7 @@
 customCategory: domslave_sexual_activities
 name: DOMSlave_Sexual_Activities_Refused_Sex
+# Replaced by the decision model (prompts/decisions/dom/slave_misbehaved, SkyrimNet_DOM.dll PunishDecision).
+enabled: false
 description: "[Rejector] refuses [Superior]"
 questEditorId: SkyrimNet_DOM
 scriptName: SkyrimNet_DOM_Actions

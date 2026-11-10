@@ -25,3 +25,9 @@ Function GestureClear() Global Native
 Function GestureSetFaction(Faction watched) Global Native
 Function GestureSetEnabled(Bool enabled, Int cooldownMs) Global Native
 Function GestureSetDebug(Bool enabled) Global Native
+
+; Punishment reasons from SkyrimNet's decision model (prompts/decisions/dom/slave_misbehaved). After each line a
+; slave in the faction (rank 1) speaks, an implied reason sends ModEvent "SkyrimNet_DOM_PunishReason"
+; (strArg = "<reason token>|<superior FormID, decimal>", sender = slave).
+Function PunishDecisionSetFaction(Faction watched) Global Native
+Function PunishDecisionSetEnabled(Bool enabled) Global Native

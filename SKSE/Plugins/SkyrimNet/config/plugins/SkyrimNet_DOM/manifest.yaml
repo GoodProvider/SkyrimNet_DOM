@@ -61,6 +61,13 @@ schema:
       defaultValue: false
       category: "Events"
 
+    - name: "Slave misbehaviour decisions"
+      path: "dom.events.punish_decision"
+      type: "bool"
+      description: "After each line one of your slaves speaks (or a narration of what the slave does), SkyrimNet's decision model checks whether it implies a punishable act (refusing an order, crying, failing to use your title, ...) and adds that DOM punishment reason. Needs SkyrimNet_DOM.dll and a decisions provider set up in SkyrimNet (for example Jev); without one nothing is checked."
+      defaultValue: true
+      category: "Events"
+
     - name: "When player tortures let player choose"
       path: "dom.punish.torture_choose_reason"
       type: "bool"
