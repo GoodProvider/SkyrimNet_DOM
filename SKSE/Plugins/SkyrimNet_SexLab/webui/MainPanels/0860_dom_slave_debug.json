@@ -1,0 +1,24 @@
+{
+  "type": "actor_form",
+  "id": "dom_slave_debug",
+  "label": "DOMSlaveDebug",
+  "source": "dom",
+  "requiresPlugin": "SkyrimNet_DOM.esp",
+  "plugin": "SkyrimNet_DOM.esp",
+  "questFormId": "0x800",
+  "scriptName": "SkyrimNet_DOM_Menu",
+  "openFunction": "WebUI_DomDebugOpen",
+  "eligibilityRules": [
+    {
+      "logicalOperator": "AND",
+      "conditions": [
+        {
+          "decoratorName": "plugin_config_bool",
+          "arguments": ["SkyrimNet_DOM", "dom.debug.enabled"],
+          "comparisonOperator": "==",
+          "expectedValue": true
+        }
+      ]
+    }
+  ]
+}

@@ -548,6 +548,29 @@ Function WebUI_DomInfoOpen()
     PushJson(SkyrimNet_DOM_InfoPanel.BuildPanelJson(GetCore(), events, FocusActor(), showEnjoyment))
 EndFunction
 
+; MainPanels 0860_dom_slave_debug.json openFunction (DOMSlaveDebug, only listed when dom.debug.enabled).
+Function WebUI_DomDebugOpen()
+    SkyrimNet_DOM_Main main = GetMain()
+    Bool enabled = main && main.debug_mode
+    PushJson(SkyrimNet_DOM_DebugPanel.BuildJson(GetCore(), FocusActor(), enabled))
+EndFunction
+
+; actor_form Save: value = JSON object of the changed field ids. SexLab closes the overlay (closeWebUI).
+Function WebUI_DomDebugSave(Actor speaker, Actor target, String control, String value)
+    SkyrimNet_DOM_Main main = GetMain()
+    if !(main && main.debug_mode)
+        Trace("WebUI_DomDebugSave", "debug mode is off; ignored")
+        return
+    endif
+    if target == None
+        target = FocusActor()
+    endif
+    SkyrimNet_DOM_DebugPanel.Apply(GetCore(), target, value)
+    if SkyrimNet_SexLab_WebUI.WebUI_IsOverlayVisible()
+        SkyrimNet_SexLab_WebUI.WebUI_CloseOverlay()
+    endif
+EndFunction
+
 String Function TM_BuildGroupStatusJson()
     int owned = 0
     int nearby = 0

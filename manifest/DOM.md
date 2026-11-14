@@ -210,6 +210,14 @@ Install under `SKSE/Plugins/SkyrimNet_SexLab/webui/MainPanels/` (this repo overl
 
 Events: the last 3 diary memories (`memory_abuse_*`) plus the last 3 live notifications (`SkyrimNet_DOM_Events.GetNotifications`), oldest → newest, with a relative age and the game date as the tooltip. Notes: virginity (faction rank 0), easy/difficult to train, good trainer, market worth (slaves only), trainee roster or trainer sentence. No target (All Slaves sentinel) → `empty` text.
 
+### DOMSlaveDebug — `0860_dom_slave_debug.json` (`actor_form`)
+
+Listed only while `dom.debug.enabled` is on: MainPanel `eligibilityRules` → SexLab `plugin_config_bool` `["SkyrimNet_DOM", "dom.debug.enabled"]`, checked on every overlay open.
+
+`openFunction` `SkyrimNet_DOM_Menu.WebUI_DomDebugOpen` → `SkyrimNet_DOM_DebugPanel.BuildJson(core, WebUI_GetFocusActor(), main.debug_mode)` → `WebUI_PushMainPanelData`. Any actor with a DOM mind (slave, trainer, slaver); otherwise `empty`. Sections: Status (read-only), Mind training, Sex & skill training (`sex` read-only: DOM averages vaginal/anal/oral), Love / loyal (0–200), Slaver skills, Personality (12 axes), Mood (21 state codes), Timers (`obedient_timer` blank = unchanged), Orders, Arousal & body, Experience, Slaver career, Virginity (0–4), Misc (promise oath, love interest), Punishment (queue read-only, add reason, clear queue).
+
+Save → `WebUI_DomDebugSave(speaker, target, "save", json)` → `SkyrimNet_DOM_DebugPanel.Apply`: only the changed ids, written through `DOM_Mind` / `DOM_Actor` property setters. Order: personality (base first, then `SetHEXACOValue`), stats, punishment queue, mood last (`canChangeMood = true` first). Each write traces `set <id> <old> -> <new>`. SexLab closes the overlay (`closeWebUI: true`); the handler also calls `WebUI_CloseOverlay` if it is still visible. Ignored while debug mode is off.
+
 ### Status — `0300_dom_status.json` (`actor_detail`)
 
 Focused actor. Empty/wrong bucket must not happen: slave / trainer / slaver / NPC use the matching [json-keys.md](../docs/reference/json-keys.md) bucket from `Get_Actor_Info` / `FillSlaveFields`.
