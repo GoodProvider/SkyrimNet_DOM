@@ -236,3 +236,24 @@ A `static` entry in `parameterMapping` with a blank `value:` is YAML null. Skyri
 ## Papyrus has no dialogue callback (2026-11-10)
 
 Reacting to each line an NPC speaks needs C++: `PublicRegisterEventCallback` (PublicAPI v5+) on `dialogue` / `dialogue_npc` / `dialogue_background` / `direct_narration`. SkyrimNet YAML triggers can't call Papyrus, and `SkyrimNetApi.psc` has no event hook. The callback runs on SkyrimNet's ThreadPool: copy the FormIDs and text, then `AddTask` before touching `RE::`. `SendCustomDecisionToLLM` exists in Papyrus too, but its trigger has to come from somewhere. `SkyrimNet_DOM.dll` `PunishDecision` follows SkyrimNet_SexLab's `StrategyDecision.cpp`.
+
+## Punish013 always trains respect (2026-11-10)
+
+In DOM's `PunishmentReasons.json`, `Punish013` "being disrespectful" has no `check` key. `DOM_Mind.TrainForReason` treats a missing check as obedient, so every punishment for 13 applies its stats (respect +0.15, submission and resignation +0.05). Reasons with a `check` roll it against that training stat, and on a failed roll they add only anger. `DOMOnPunished`'s `isObedient` reflects that roll. A slave's spoken reply after `OnPunished` is not a reply until the punishment narration has passed: `OnPunished` originates the narration from the slave, so the DLL's `direct_narration` callback sees it first.
+
+## Prompt keys are case-sensitive; a missing key breaks the render (2026-11-13)
+
+SkyrimNet prompts use inja. `dom_actor.training_mind.Humiliation` is a different key from `humiliation`, and reading a key that doesn't exist throws `Variable not found` instead of returning empty, so the submodule fails to render. Guard optional keys with `existsIn(obj, "key")`, especially keys added later, since the `isTimePaused` file fallback reads JSON written by older builds.
+
+## DOM's in-love / devoted flags are moods, not milestones (2026-11-13)
+
+In `DOM_Mind.psc`, `IsInLove()` is true in the `inlove`, `depressed`, `insecure`, `jealous` and `charmed` states, and `IsDevoted()` in `loyal`, `inlove`, `depressed`, `insecure` and `jealous`. `charmed` (happy rank 3) is a crush, not devotion. Both flags change with every mood swing. `loyal_*` stats only grow while `IsDevoted()` is true (for example in `TrainAnger` once anger training is maxed). Don't treat these flags as a progress stage.
+
+## Writing DOM values directly (DOMSlaveDebug, 2026-11-13)
+
+- Most `DOM_Mind` values are full properties whose `set()` clamps, writes the backing array, updates the mirror faction and sends a DOM event, so `mind.X = v` is the right setter. `DOM_API.Force*Value` does the same plus a log line.
+- `sex_training` is computed: its setter stores the average of oral, vaginal and anal and ignores the value.
+- Personality: `SetHEXACOValue` clamps to `HEXACO_Base[i] ± DOM01.trait_variation` (25 by default). To move a trait further, write `HEXACO_Base[i]` first (the property returns the live array).
+- Mood: `mind.mood = "<state>"` does nothing while `canChangeMood` is false (just captured), while the mood is busy or while passed out. Use state codes (`inlove`, `loyal`, …); `DOM_API.SetDOMMood` checks display names and rejects most codes. `terrified` has no State block.
+- Love / loyal stats run 0–200, combat training 0–127, everything else in training 0–100.
+- Order setters (`should_be_naked`, …) have side effects (moving clothes) and do nothing for the player, so a debug form must send only the changed values.

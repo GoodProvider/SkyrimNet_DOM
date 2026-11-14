@@ -402,6 +402,7 @@ EndFunction
 ; The DLL asks prompts/decisions/dom/slave_misbehaved after each slave line; replaces the reason-only YAML actions.
 Function Register_PunishDecision()
     UnregisterForModEvent("SkyrimNet_DOM_PunishReason")
+    UnregisterForModEvent("SkyrimNet_DOM_PunishResponse")
     if !SkyrimNet_DOM_Obedience.NativeReady()
         Trace("Register_PunishDecision", "SkyrimNet_DOM.dll missing, punishment decisions off")
         return
@@ -409,6 +410,7 @@ Function Register_PunishDecision()
     SkyrimNet_DOM_Native.PunishDecisionSetFaction(main.d_api.DOMPlayerSlaveFaction)
     ApplyPunishDecisionConfig()
     RegisterForModEvent("SkyrimNet_DOM_PunishReason", "OnPunishReasonDecision")
+    RegisterForModEvent("SkyrimNet_DOM_PunishResponse", "OnPunishResponse")
     Trace("Register_PunishDecision", "registered")
 EndFunction
 
@@ -417,6 +419,7 @@ Function ApplyPunishDecisionConfig()
         return
     endif
     SkyrimNet_DOM_Native.PunishDecisionSetEnabled(main.punish_decision_enabled)
+    SkyrimNet_DOM_Native.PunishFollowupSetEnabled(main.punish_followup_enabled)
 EndFunction
 
 ; strArg = "<reason token>|<superior FormID, decimal>", sender = slave
@@ -442,6 +445,81 @@ Event OnPunishReasonDecision(String eventName, String strArg, Float numArg, Form
     Trace("OnPunishReasonDecision", slaveActor.GetDisplayName()+" reason:"+reason+" superior:"+superior.GetDisplayName())
     SkyrimNet_DOM_API.AddPunishmentReason("SkyrimNet_DOM_Events", "OnPunishReasonDecision", superior, slaveActor, slave, reason)
 EndEvent
+
+; Verdict on the slave's reply to a punishment (prompts/decisions/dom/slave_punish_response), armed in OnPunished.
+; strArg = "<learned|defiant>|<punish reason>|<superior FormID, decimal>", sender = slave.
+; DOM does the training: defiant queues the same punishment reason again, learned queues the matching praise reason
+; (punish_praise_map.json), so the player's next punish / praise trains through DOM's JSON and train speed.
+Event OnPunishResponse(String eventName, String strArg, Float numArg, Form sender)
+    Actor slaveActor = sender as Actor
+    if slaveActor == None || !main.punish_followup_enabled
+        return
+    endif
+    int bar1 = StringUtil.Find(strArg, "|")
+    if bar1 < 0
+        Trace("OnPunishResponse", "bad strArg:" + strArg)
+        return
+    endif
+    String verdict = StringUtil.Substring(strArg, 0, bar1)
+    String rest = StringUtil.Substring(strArg, bar1 + 1)
+    String reason = rest
+    Actor superior = None
+    int bar2 = StringUtil.Find(rest, "|")
+    if bar2 >= 0
+        reason = StringUtil.Substring(rest, 0, bar2)
+        superior = Game.GetForm(StringUtil.Substring(rest, bar2 + 1) as int) as Actor
+    endif
+    if superior == None
+        superior = player
+    endif
+    DOM_Actor slave = SkyrimNet_DOM_API.GetSlave("SkyrimNet_DOM_Events", "OnPunishResponse", slaveActor, false)
+    if slave == None || slave.mind == None
+        return
+    endif
+    String name = slaveActor.GetDisplayName()
+    if verdict == "defiant"
+        Trace("OnPunishResponse", name + " defiant after punishment for " + reason)
+        SkyrimNet_DOM_API.AddPunishmentReason("SkyrimNet_DOM_Events", "OnPunishResponse", superior, slaveActor, slave, reason)
+        return
+    endif
+    if verdict != "learned"
+        Trace("OnPunishResponse", name + " unknown verdict:" + verdict)
+        return
+    endif
+    int map = JValue.readFromFile("Data/SKSE/Plugins/SkyrimNet_DOM/punish_praise_map.json")
+    String praise = ""
+    if map != 0
+        praise = JMap.getStr(map, reason, "")
+    endif
+    if praise == ""
+        Trace("OnPunishResponse", name + " learned from punishment for " + reason + "; no matching praise reason")
+        RegisterEvent("Learned from punishment", name + " has learned from being punished for " + reason + ".", slaveActor, superior)
+        return
+    endif
+    int index = PraiseIndex(praise)
+    if index < 0
+        Trace("OnPunishResponse", name + " learned; praise reason not in DOM's JSON: " + praise)
+        return
+    endif
+    slave.mind.SetNextPraiseReasonSilent(index)
+    Trace("OnPunishResponse", name + " learned from punishment for " + reason + "; praise reason " + index + " " + praise)
+    RegisterEvent("Learned from punishment", name + " has learned from being punished for " + reason \
+        + " and has earned praise for " + praise + ".", slaveActor, superior)
+EndEvent
+
+; DOM praise index for a praise name from DOM's own PraisingReasons.json; -1 when DOM has no such reason.
+; GetJSONPraisingReasonIndexByName returns 0 on a miss, so the name at that index is checked.
+int Function PraiseIndex(String praise)
+    DOM_Core core = main.d_core
+    if core == None
+        return -1
+    endif
+    int index = core.GetJSONPraisingReasonIndexByName(praise)
+    if core.GetJSONPraisingReasonNameByIndex(index, 1) == praise || core.GetJSONPraisingReasonNameByIndex(index, 0) == praise
+        return index
+    endif
+    return -1
+EndFunction
 
 Function ApplyGestureConfig()
     if !main || !SkyrimNet_DOM_Obedience.NativeReady()
@@ -1304,8 +1382,12 @@ Event OnPunished(Form akRef, string punish_method, string punish_reason, bool is
     endif 
     if !is_obedient
         msg += slave_name+" refuses to submit."
-    endif 
-    DirectNarration_Optional("punished", msg, slave)  
+    endif
+    ; Armed before the narration so the DLL skips the narration itself and judges the slave's reply.
+    if main.punish_followup_enabled && SkyrimNet_DOM_Obedience.NativeReady() && punish_reason != "" && punish_reason != "no reason"
+        SkyrimNet_DOM_Native.PunishFollowupArm(slave, punish_reason, player)
+    endif
+    DirectNarration_Optional("punished", msg, slave)
     Trace("OnPunishment",msg) 
 EndEvent 
 

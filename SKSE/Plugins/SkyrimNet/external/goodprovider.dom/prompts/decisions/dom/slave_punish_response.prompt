@@ -1,0 +1,39 @@
+{# Decision template: did a DOM slave learn from the punishment it just got, or is it still defiant? Sent by
+   SkyrimNet_DOM.dll (Punish/PunishDecision.cpp) for the slave's first spoken line within 30 s of DOMOnPunished
+   (armed from SkyrimNet_DOM_Events.OnPunished). That line goes here instead of slave_misbehaved.
+   Rendered into a decisions request, never into chat messages.
+
+   Context pushed by the game: slave_uuid, slave_name, superior_uuid, superior_name, superior_is_player, reason
+   (DOM punishment reason name, e.g. "being disrespectful"), line.
+   Keys read back by the game: learned -> queue the matching DOM praise reason (punish_praise_map.json);
+   defiant -> queue the same punishment reason again; unclear -> nothing. #}
+{% set _slave = decnpc(slave_uuid) %}
+[ state slave ]
+{{ slave_name }}, {{ _slave.gender }} {{ _slave.race }}, a slave of Diary of Mine.
+{{ render_character_profile("short_inline", slave_uuid) }}
+[ end state ]
+
+{% set _dom_npc.UUID = slave_uuid %}
+{% set _dom_npc.name = slave_name %}
+{% set _dom_args.npc = _dom_npc %}
+[ state dom_instructions ]
+{{ render_template("submodules\\user_final_instructions\\0551_dom_instructions", _dom_args) }}
+[ end state ]
+
+[ state punishment ]
+{{ superior_name }}{% if superior_is_player %} (the player){% endif %} has just punished {{ slave_name }} for {{ reason }}.
+[ end state ]
+
+[ state line ]
+{{ line }}
+[ end state ]
+
+[ question verdict choice ]
+`line` is {{ slave_name }}'s reply to being punished for {{ reason }}. Text between *asterisks* is narration of what {{ slave_name }} does; the rest is what {{ slave_name }} says. Does the reply show that {{ slave_name }} learned to avoid {{ reason }}, or continued defiance?
+Judge only what `line` itself shows. `dom_instructions` say what {{ slave_name }} has been ordered to do (silence, respect, poses, chores) and how they must address {{ superior_name }}.{% if reason == "being disrespectful" %} For being disrespectful, addressing {{ superior_name }} by their title (Master or Mistress) counts as learned; leaving the title out while ordered to be respectful, or insulting {{ superior_name }}, counts as defiant.{% endif %}{% if reason == "talking" %} For talking, saying anything at all while ordered to be silent counts as defiant.{% endif %}
+[ criteria ]
+learned: {{ slave_name }} accepts the punishment and shows they will avoid {{ reason }} (apologises, submits, obeys, corrects the behaviour)
+defiant: {{ slave_name }} repeats {{ reason }}, mocks or resents the punishment, or refuses to submit to {{ superior_name }}
+unclear: Neither; the reply is only pain, fear or crying, or does not relate to {{ reason }}
+[ end criteria ]
+[ end question ]

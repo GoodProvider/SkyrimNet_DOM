@@ -86,6 +86,15 @@ namespace SkyrimNetDOM::Papyrus {
         void PunishDecisionSetEnabled(RE::StaticFunctionTag*, bool a_enabled) {
             PunishDecision::SetEnabled(a_enabled);
         }
+
+        void PunishFollowupSetEnabled(RE::StaticFunctionTag*, bool a_enabled) {
+            PunishDecision::SetFollowupEnabled(a_enabled);
+        }
+
+        void PunishFollowupArm(RE::StaticFunctionTag*, RE::Actor* a_slave, RE::BSFixedString a_reason,
+            RE::Actor* a_superior) {
+            PunishDecision::ArmFollowup(a_slave, a_reason.c_str() ? a_reason.c_str() : "", a_superior);
+        }
     }
 
     bool Register(RE::BSScript::IVirtualMachine* a_vm) {
@@ -109,6 +118,8 @@ namespace SkyrimNetDOM::Papyrus {
         a_vm->RegisterFunction("GestureSetDebug", kScriptName, GestureSetDebug);
         a_vm->RegisterFunction("PunishDecisionSetFaction", kScriptName, PunishDecisionSetFaction);
         a_vm->RegisterFunction("PunishDecisionSetEnabled", kScriptName, PunishDecisionSetEnabled);
+        a_vm->RegisterFunction("PunishFollowupSetEnabled", kScriptName, PunishFollowupSetEnabled);
+        a_vm->RegisterFunction("PunishFollowupArm", kScriptName, PunishFollowupArm);
         SKSE::log::info("Registered {} Papyrus functions", kScriptName);
         return true;
     }

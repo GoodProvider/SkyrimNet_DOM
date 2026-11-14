@@ -68,6 +68,13 @@ schema:
       defaultValue: true
       category: "Events"
 
+    - name: "Judge slave replies to punishment"
+      path: "dom.events.punish_followup"
+      type: "bool"
+      description: "After you punish a slave, SkyrimNet's decision model judges the slave's next line. If it shows the slave learned (for example, using your title after being punished for disrespect), DOM's matching praise reason is queued, and praising the slave trains it. If it shows defiance, the same punishment reason is queued again. DOM does all training through its own settings. Needs SkyrimNet_DOM.dll and a decisions provider."
+      defaultValue: true
+      category: "Events"
+
     - name: "When player tortures let player choose"
       path: "dom.punish.torture_choose_reason"
       type: "bool"
@@ -88,3 +95,10 @@ schema:
       description: "DOM Info view (slaves and trainers): adds an Enjoyment section with everything that feeds DOM's orgasm meter (arousal, aroused state, act and orgasm modifiers, mood bonus, past orgasms, submission, desire), the orgasm chance per roll and the final enjoyment score shown on the SexLab HUD. Needs SkyrimNet_SexLab_Handler_DOM.esp."
       defaultValue: false
       category: "Info panel"
+
+    - name: "Debug mode"
+      path: "dom.debug.enabled"
+      type: "bool"
+      description: "Debug: adds a DOMSlaveDebug view to the SkyrimNet_SexLab WebUI (views pulldown). It lists every value DOM tracks for the focused slave (training, love/loyal, personality, mood, orders, arousal, counters, virginity, punishment queue) and lets you change them. Save writes the changed values to the slave and closes the WebUI. Takes effect the next time the overlay opens. Needs the SkyrimNet_SexLab build with actor_form support."
+      defaultValue: false
+      category: "Debug"

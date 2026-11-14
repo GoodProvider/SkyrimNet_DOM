@@ -35,7 +35,11 @@ int Property gesture_cooldown = 20 Auto
 bool Property gesture_debug = false Auto
 ; DOM Info view: Enjoyment section (Handler_DOM orgasm-meter inputs, chance, score)
 bool Property show_enjoyment = false Auto
+; dom.debug.enabled: DOMSlaveDebug view (SkyrimNet_SexLab MainPanel 0860_dom_slave_debug.json)
+bool Property debug_mode = false Auto
 bool Property punish_decision_enabled = true Auto
+; After a punishment, judge the slave's reply (learned -> praise reason, defiant -> same punishment reason again)
+bool Property punish_followup_enabled = true Auto
 
 Event OnInit()
     ; Register for all SexLab events using the framework's RegisterForAllEvents function
@@ -134,7 +138,9 @@ Function ApplyPluginConfig()
     gesture_cooldown = cooldown
     gesture_debug = SkyrimNetApi.GetConfigBool(PLUGIN_CONFIG, "dom.events.gesture_debug", false)
     show_enjoyment = SkyrimNetApi.GetConfigBool(PLUGIN_CONFIG, "dom.info.show_enjoyment", false)
+    debug_mode = SkyrimNetApi.GetConfigBool(PLUGIN_CONFIG, "dom.debug.enabled", false)
     punish_decision_enabled = SkyrimNetApi.GetConfigBool(PLUGIN_CONFIG, "dom.events.punish_decision", true)
+    punish_followup_enabled = SkyrimNetApi.GetConfigBool(PLUGIN_CONFIG, "dom.events.punish_followup", true)
 
     SkyrimNet_DOM_Events events = (self as Quest) as SkyrimNet_DOM_Events
     if events
@@ -143,7 +149,7 @@ Function ApplyPluginConfig()
         events.ApplyGestureConfig()
         events.ApplyPunishDecisionConfig()
     endif
-    Trace("ApplyPluginConfig", "ext2:"+ext2_enabled+" ring:"+notification_ring+" ttl:"+short_lived_ttl+" torture_choose_reason:"+torture_choose_reason+" heal_choose_reason:"+heal_choose_reason+" poses:"+pose_events_enabled+" gestures:"+gesture_events_enabled+" gesture_cooldown:"+gesture_cooldown+" gesture_debug:"+gesture_debug+" show_enjoyment:"+show_enjoyment)
+    Trace("ApplyPluginConfig", "ext2:"+ext2_enabled+" ring:"+notification_ring+" ttl:"+short_lived_ttl+" torture_choose_reason:"+torture_choose_reason+" heal_choose_reason:"+heal_choose_reason+" poses:"+pose_events_enabled+" gestures:"+gesture_events_enabled+" gesture_cooldown:"+gesture_cooldown+" gesture_debug:"+gesture_debug+" show_enjoyment:"+show_enjoyment+" debug_mode:"+debug_mode)
 EndFunction
 
 Event OnPluginConfigSaved(string eventName, string strArg, float numArg, Form sender)

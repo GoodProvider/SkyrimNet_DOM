@@ -15,4 +15,10 @@ namespace SkyrimNetDOM::PunishDecision {
 
     void SetFaction(RE::TESFaction* a_faction);
     void SetEnabled(bool a_enabled);
+
+    // Punishment follow-up: Papyrus OnPunished (DOMOnPunished) arms a 30 s window; the slave's next spoken line is
+    // sent to prompts/decisions/dom/slave_punish_response instead of slave_misbehaved. `learned` / `defiant` send
+    // ModEvent "SkyrimNet_DOM_PunishResponse" (strArg = "<verdict>|<punish reason>|<superior FormID>", sender = slave).
+    void SetFollowupEnabled(bool a_enabled);
+    void ArmFollowup(RE::Actor* a_slave, const std::string& a_reason, RE::Actor* a_superior);
 }

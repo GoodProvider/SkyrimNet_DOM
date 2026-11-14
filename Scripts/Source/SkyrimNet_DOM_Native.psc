@@ -31,3 +31,6 @@ Function GestureSetDebug(Bool enabled) Global Native
 ; (strArg = "<reason token>|<superior FormID, decimal>", sender = slave).
 Function PunishDecisionSetFaction(Faction watched) Global Native
 Function PunishDecisionSetEnabled(Bool enabled) Global Native
+; After DOMOnPunished: judge the slave's next spoken line (30 s) as its reply -> ModEvent SkyrimNet_DOM_PunishResponse
+Function PunishFollowupSetEnabled(Bool enabled) Global Native
+Function PunishFollowupArm(Actor slave, String reason, Actor superior) Global Native

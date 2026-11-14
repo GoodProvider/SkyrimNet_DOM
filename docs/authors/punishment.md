@@ -62,6 +62,25 @@ Reasons a slave earns by what it says or does are not LLM actions. [`slave_misbe
 
 The old reason-only actions (`DOMSlave_AddPunishmentReason`, `DOMSlave_Refused`, `DOMSlave_Sexual_Activities_Refused_Sex`, `DOMSLAVE_Sexual_Activities_Refused`) ship with `enabled: false`.
 
+## Punishment follow-up
+
+After a punishment, the slave's reply decides what happens next. DOM still does all the training.
+
+1. `DOMOnPunished` → `Events.OnPunished` calls `SkyrimNet_DOM_Native.PunishFollowupArm(slave, reason, player)`. It does this before the punishment narration, and skips `"no reason"`.
+2. The DLL arms a 30 s window. While the window is armed, `direct_narration` from the slave is ignored, because it is the punishment narration itself. The slave's next spoken line goes to [`slave_punish_response.prompt`](../../SKSE/Plugins/SkyrimNet/external/goodprovider.dom/prompts/decisions/dom/slave_punish_response.prompt) (`learned` / `defiant` / `unclear`) **instead of** `slave_misbehaved`.
+3. `learned` / `defiant` → ModEvent `SkyrimNet_DOM_PunishResponse` (strArg `"<verdict>|<punish reason>|<superior FormID>"`, sender = slave) → `Events.OnPunishResponse`. Then the 10 s reason cooldown applies.
+   - `defiant`: `SkyrimNet_DOM_API.AddPunishmentReason` with the same reason, which registers `Reason to Punish`.
+   - `learned`: looks up [`punish_praise_map.json`](../../SKSE/Plugins/SkyrimNet_DOM/punish_praise_map.json) (DOM punishment name → DOM praise name). It resolves the praise index from DOM's own `PraisingReasons.json` (`DOM_Core.GetJSONPraisingReasonIndexByName`, checked against the name at that index) and calls `mind.SetNextPraiseReasonSilent(index)`, then registers `Learned from punishment`. A reason with no mapping only registers the event.
+4. Setting: `dom.events.punish_followup` (default on). Neither branch trains stats directly. Training happens when the player punishes or praises, through DOM's JSON and train speed.
+
+### Training a slave to use the title
+
+- DOM's respect order (`should_be_respectful`, faction `DOMShouldBeRespectful`) makes a missing title punishable as reason 13 `being disrespectful`.
+- `Punish013` in DOM's `PunishmentReasons.json` has no `check`, so every punishment for it is obedient and trains respect +0.15 (submission and resignation +0.05).
+- `Praise013` `being respectful` trains respect +0.05 (check: anger).
+- `respect_training` feeds `SkyrimNet_DOM_Obedience.RespectPercent` → `owner_address.level` (`rarely`, `sometimes`, `usually`, `always`) → `0551_dom_instructions.prompt`, which tells the LLM how often the slave says the title.
+- The loop: missing title → `slave_misbehaved` gives `being_disrespectful` → punish → the reply is judged → praise (learned) or another reason 13 (defiant) → respect rises → the title shows up more often.
+
 ## Checklist: add a reason
 
 1. Confirm the reason exists (or will exist) in DOM’s `PunishmentReasons.json` and note its **index**.

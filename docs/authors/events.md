@@ -17,7 +17,7 @@ DOM emits far more activity than we forward as Direct Narration. Much of it land
 | `RegisterEvent` | Structured facts (e.g. lost virginity, reason to punish) | SkyrimNet event history (not necessarily DN) |
 | `RegisterShortLivedEvent` | Ephemeral context | TTL’d event; expires from short-lived store |
 
-`AddPunishmentReason` (API) uses `RegisterEvent("Reason to Punish", …)` — see [punishment.md](punishment.md). Reasons from slave lines come from the decision model through ModEvent `SkyrimNet_DOM_PunishReason` (`OnPunishReasonDecision`, setting `dom.events.punish_decision`).
+`AddPunishmentReason` (API) uses `RegisterEvent("Reason to Punish", …)` — see [punishment.md](punishment.md). Reasons from slave lines come from the decision model through ModEvent `SkyrimNet_DOM_PunishReason` (`OnPunishReasonDecision`, setting `dom.events.punish_decision`). After `DOMOnPunished`, the slave's reply is judged through ModEvent `SkyrimNet_DOM_PunishResponse` (`OnPunishResponse`, setting `dom.events.punish_followup`): `defiant` queues the same reason again, `learned` queues the mapped praise reason and registers `Learned from punishment`. See [punishment.md](punishment.md#punishment-follow-up).
 
 ## SaveActorInfo (paused bio JSON)
 

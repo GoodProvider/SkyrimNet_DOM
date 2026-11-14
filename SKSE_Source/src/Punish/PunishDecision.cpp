@@ -16,6 +16,10 @@ namespace SkyrimNetDOM::PunishDecision {
     namespace {
         constexpr const char* kTemplate = "dom/slave_misbehaved";
         constexpr auto kModEventName = "SkyrimNet_DOM_PunishReason"sv;
+        constexpr const char* kFollowupTemplate = "dom/slave_punish_response";
+        constexpr auto kFollowupEventName = "SkyrimNet_DOM_PunishResponse"sv;
+        // After DOMOnPunished, the slave's next spoken line within this window is judged as its reply.
+        constexpr double kFollowupWindowSeconds = 30.0;
         constexpr int kMinApiVersion = 12;
         constexpr int kMaxProbabilities = 3;
         // After an accepted reason the same slave is not asked again for this long, so its reaction lines
@@ -27,6 +31,7 @@ namespace SkyrimNetDOM::PunishDecision {
 
         std::atomic<bool> g_installed{ false };
         std::atomic<bool> g_enabled{ true };
+        std::atomic<bool> g_followupEnabled{ true };
         std::atomic<RE::TESFaction*> g_faction{ nullptr };
 
         // Main thread only (task queue and SKSE messages).
@@ -42,6 +47,14 @@ namespace SkyrimNetDOM::PunishDecision {
         };
         std::unordered_map<RE::FormID, Pending> g_pending;
         std::unordered_map<RE::FormID, double> g_cooldownUntil;
+
+        // Armed by PunishFollowupArm (Papyrus OnPunished); consumed by the slave's next spoken line.
+        struct Followup {
+            std::string reason;
+            RE::FormID superior = 0;
+            double expires = 0.0;
+        };
+        std::unordered_map<RE::FormID, Followup> g_followups;
 
         double Seconds() {
             using namespace std::chrono;
@@ -225,13 +238,106 @@ namespace SkyrimNetDOM::PunishDecision {
                 line);
         }
 
+        // Main thread. The verdict on the slave's reply to a punishment arrived (or failed).
+        void OnFollowupAnswer(std::uint32_t generation, RE::FormID slaveId, const std::string& reason,
+            RE::FormID superiorId, int success, const std::string& answer, const std::string& json) {
+            if (generation != g_generation) {
+                return;
+            }
+            if (!success) {
+                NoteFailure(slaveId, json);
+                return;
+            }
+            std::string key = answer;
+            double confidence = -1.0;
+            try {
+                const auto& a = nlohmann::json::parse(json).at("answers").at("verdict");
+                key = a.value("choice", key);
+                confidence = a.value("confidence", -1.0);
+            } catch (...) {
+            }
+            auto* slave = RE::TESForm::LookupByID<RE::Actor>(slaveId);
+            SKSE::log::info("PunishDecision: {:08X} {} punish_response ({}) -> {} (p={:.2f})", slaveId, NameOf(slave),
+                reason, key.empty() ? "-" : key, confidence);
+            if ((key != "learned" && key != "defiant") || !slave || !IsSlave(slave)) {
+                return;
+            }
+            // The slave's next reaction lines belong to this verdict, not to a new reason.
+            g_cooldownUntil[slaveId] = Seconds() + kCooldownSeconds;
+            const std::string str = key + "|" + reason + "|" + std::to_string(superiorId);
+            SKSE::ModCallbackEvent modEvent{
+                RE::BSFixedString{kFollowupEventName},
+                RE::BSFixedString{str.c_str()},
+                0.0f,
+                slave};
+            SKSE::GetModCallbackEventSource()->SendEvent(&modEvent);
+        }
+
+        // Main thread. Ask whether `line` (the slave's reply to being punished for `f.reason`) shows it learned.
+        void SendFollowup(RE::FormID slaveId, const Followup& f, const std::string& line) {
+            auto* slave = RE::TESForm::LookupByID<RE::Actor>(slaveId);
+            auto* player = RE::PlayerCharacter::GetSingleton();
+            if (!slave || !player) {
+                return;
+            }
+            auto* superior = f.superior ? RE::TESForm::LookupByID<RE::Actor>(f.superior) : nullptr;
+            if (!superior || superior == slave) {
+                superior = player;
+            }
+            const RE::FormID supId = superior->GetFormID();
+
+            nlohmann::json ctx;
+            ctx["slave_uuid"] = UuidOf(slave);
+            ctx["slave_name"] = NameOf(slave);
+            ctx["superior_uuid"] = UuidOf(superior);
+            ctx["superior_name"] = NameOf(superior);
+            ctx["superior_is_player"] = superior == player;
+            ctx["reason"] = f.reason;
+            ctx["line"] = line;
+            const std::string body = ctx.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+
+            const std::uint32_t generation = g_generation;
+            const std::string reason = f.reason;
+            const bool queued = PublicSendCustomDecisionToLLM(kFollowupTemplate, body.c_str(), kMaxProbabilities,
+                [generation, slaveId, supId, reason](const char* answer, const char* resultJson, int success) {
+                    std::string a = answer ? answer : "";
+                    std::string j = resultJson ? resultJson : "";
+                    SKSE::GetTaskInterface()->AddTask(
+                        [generation, slaveId, supId, reason, success, a = std::move(a), j = std::move(j)]() {
+                            OnFollowupAnswer(generation, slaveId, reason, supId, success, a, j);
+                        });
+                });
+            if (!queued) {
+                SKSE::log::warn("PunishDecision: {:08X} punish_response request not queued", slaveId);
+                return;
+            }
+            SKSE::log::info("PunishDecision: punish_response ask {:08X} {} ({}): {}", slaveId, NameOf(slave), f.reason,
+                line);
+        }
+
         // Main thread. A line from `slaveId` (dialogue or narration).
-        void OnLine(RE::FormID slaveId, RE::FormID targetId, const std::string& line) {
-            if (!g_enabled.load() || g_noRoute || line.empty()) {
+        void OnLine(RE::FormID slaveId, RE::FormID targetId, const std::string& line, bool narration) {
+            if (g_noRoute || line.empty()) {
                 return;
             }
             auto* slave = RE::TESForm::LookupByID<RE::Actor>(slaveId);
             if (!slave || slave->IsPlayerRef() || !IsSlave(slave)) {
+                return;
+            }
+            if (const auto it = g_followups.find(slaveId); it != g_followups.end()) {
+                if (!g_followupEnabled.load() || Seconds() >= it->second.expires) {
+                    g_followups.erase(it);
+                } else if (narration) {
+                    // The punishment narration itself (OnPunished originates it from the slave): not a reply.
+                    return;
+                } else {
+                    Followup f = std::move(it->second);
+                    g_followups.erase(it);
+                    SendFollowup(slaveId, f, line);
+                    return;
+                }
+            }
+            if (!g_enabled.load()) {
                 return;
             }
             // DOM's own refuse / obey narration already carries its reason.
@@ -249,14 +355,17 @@ namespace SkyrimNetDOM::PunishDecision {
 
         // SkyrimNet ThreadPool: copy what we need, then hop to the main thread. No RE:: calls here.
         void OnEvent(const char* json) {
-            if (!json || !g_enabled.load(std::memory_order_relaxed)) {
+            if (!json || !(g_enabled.load(std::memory_order_relaxed) ||
+                             g_followupEnabled.load(std::memory_order_relaxed))) {
                 return;
             }
             RE::FormID id = 0;
             RE::FormID target = 0;
             std::string line;
+            bool narration = false;
             try {
                 const auto j = nlohmann::json::parse(json);
+                narration = j.value("type", std::string{}) == "direct_narration";
                 id = j.value("originatingActorFormId", static_cast<RE::FormID>(0));
                 target = j.value("targetActorFormId", static_cast<RE::FormID>(0));
                 line = EventText(j);
@@ -266,7 +375,8 @@ namespace SkyrimNetDOM::PunishDecision {
             if (id == 0 || line.empty()) {
                 return;
             }
-            SKSE::GetTaskInterface()->AddTask([id, target, line = std::move(line)]() { OnLine(id, target, line); });
+            SKSE::GetTaskInterface()->AddTask(
+                [id, target, narration, line = std::move(line)]() { OnLine(id, target, line, narration); });
         }
     }
 
@@ -304,6 +414,7 @@ namespace SkyrimNetDOM::PunishDecision {
         ++g_generation;
         g_pending.clear();
         g_cooldownUntil.clear();
+        g_followups.clear();
         g_noRoute = false;
         g_noRouteWarned = false;
     }
@@ -315,5 +426,28 @@ namespace SkyrimNetDOM::PunishDecision {
     void SetEnabled(bool a_enabled) {
         g_enabled.store(a_enabled);
         SKSE::log::info("PunishDecision: {}", a_enabled ? "enabled" : "disabled");
+    }
+
+    void SetFollowupEnabled(bool a_enabled) {
+        g_followupEnabled.store(a_enabled);
+        SKSE::log::info("PunishDecision: punishment follow-up {}", a_enabled ? "enabled" : "disabled");
+    }
+
+    // Papyrus VM thread: hop to the main thread, which owns g_followups.
+    void ArmFollowup(RE::Actor* a_slave, const std::string& a_reason, RE::Actor* a_superior) {
+        if (!a_slave || a_reason.empty() || !g_followupEnabled.load()) {
+            return;
+        }
+        const RE::FormID slaveId = a_slave->GetFormID();
+        const RE::FormID superiorId = a_superior ? a_superior->GetFormID() : 0;
+        SKSE::GetTaskInterface()->AddTask([slaveId, superiorId, reason = a_reason]() {
+            Followup f;
+            f.reason = reason;
+            f.superior = superiorId;
+            f.expires = Seconds() + kFollowupWindowSeconds;
+            g_followups[slaveId] = std::move(f);
+            auto* slave = RE::TESForm::LookupByID<RE::Actor>(slaveId);
+            SKSE::log::info("PunishDecision: punish_response armed {:08X} {} ({})", slaveId, NameOf(slave), reason);
+        });
     }
 }

@@ -3,12 +3,29 @@ https://github.com/GoodProvider/SkyrimNet_DOM/releases/tag/0.3.0
 Requires SkyrimNet 0.25.0 (Beta 25) or later, SkyrimNet_SexLab 0.37.2 or later and Magelight UI 0.30.1 or later.
 
 ## Unreleased
+### DOMSlaveDebug view (debug mode)
+- Settings manifest: new bool `dom.debug.enabled` ("Debug mode", category Debug, default off). `SkyrimNet_DOM_Main.psc`: `debug_mode`.
+- New `SKSE/Plugins/SkyrimNet_SexLab/webui/MainPanels/0860_dom_slave_debug.json` (`type: actor_form`, `eligibilityRules` → `plugin_config_bool`). Needs the SkyrimNet_SexLab build with `actor_form` and MainPanel `eligibilityRules`.
+- New `Scripts/Source/SkyrimNet_DOM_DebugPanel.psc` (`BuildJson`, `Apply`). `SkyrimNet_DOM_Menu.psc`: `WebUI_DomDebugOpen`, `WebUI_DomDebugSave`.
+- `SkyrimNet_DOM_DebugPanel.psc`: readable mood captions (`inlove` → "in love", `empty_minded`, `just_captured`); values unchanged. The hidden moods past `loyal` and the panel staying open after Debug off were SexLab fixes (`actor_form` grid select, gated-selection drop).
+- `Headers_Source/DOM/DOM_Mind.psc` (stub): `canChangeMood`, `timer_for_enslaved`, `HEXACO_Base`, `next_punishment_reason_slot`, `SetHEXACOValue`, `RemoveNextPunishmentReason`. `DOM_Core.psc` (stub): `GetJSONNumberOfPunishmentReasons`.
+
+### Slave profile tiers (community prompt edits)
+- `SkyrimNet_DOM_Decorators.psc`: exports `training_mind.anger` (`DOM_Mind.anger_training`).
+- `0305_dom_personality.prompt`: a line for every `training_mind` stat from 0 (anger guarded with `existsIn`), and the SLAVE PROFILE ladder REBEL → COWED → HOLLOWED → ASSENTED → PROFESSIONAL → CONSECRATED VESSEL / STEADFAST SENTINEL / ADORING RELIC. Top tiers need every stat ≥ 95 and pick by `obedience.mood` (`inlove` / `loyal` / `jealous`·`depressed`·`insecure`); `charmed` never reaches one. Replaces THE DEVOTED / THE PROFESSIONAL / THE HOLLOWED from `0551`.
+- `0551_dom_instructions.prompt`: one "SLAVE PROFILE: <name>" line (same tier logic as `0305`); new gag wording; "choose a Refused action" → "do not verbally agree; refusal is judged from the dialogue" (those actions are disabled); "hypersensitive" typo.
+- `0031_dom_love_loyal.prompt`: a header per stat, new band wording, explicit "None." band for a stat at 0.
+- `0515_dom_skills.prompt`: rewritten bands about learning to give and get pleasure; Oral now has its header.
+
 ### Punishment reasons from the decision model
 - New `SKSE_Source/src/Punish/PunishDecision.{h,cpp}`: first SkyrimNet PublicAPI use in the DLL (v12+; `CMakeLists.txt` adds `../../SkyrimNet devkit/CppAPI`). Registers `dialogue`, `dialogue_npc`, `dialogue_background`, `direct_narration` callbacks; for a `DOMPlayerSlaveFaction` rank-1 originator it sends decision `dom/slave_misbehaved` and, for an answer other than `none`, ModEvent `SkyrimNet_DOM_PunishReason` (strArg `"<token>|<superior FormID>"`, sender = slave). Skips armed `ArmSkip` slaves, 10 s cooldown after a reason, one request in flight per slave, `no_decisions_route` latch until the next load.
 - New `prompts/decisions/dom/slave_misbehaved.prompt`: one `choice` criterion per reason token (spaces as underscores) plus `none`.
 - `SkyrimNet_DOM_Native.psc` / `Papyrus/Bridge.cpp`: `PunishDecisionSetFaction`, `PunishDecisionSetEnabled`.
 - `SkyrimNet_DOM_Events.psc`: `Register_PunishDecision`, `ApplyPunishDecisionConfig`, `OnPunishReasonDecision` → `SkyrimNet_DOM_API.AddPunishmentReason`. `SkyrimNet_DOM_Main.psc`: `punish_decision_enabled` from `dom.events.punish_decision` (new bool in the settings manifest, default true).
 - `DOMSlave_AddPunishmentReason`, `DOMSlave_Refused`, `DOMSlave_Sexual_Activities_Refused_Sex`, `DOMSLAVE_Sexual_Activities_Refused`: `enabled: false`. `0551_dom_instructions.prompt`: dropped the two "ALWAYS CHOOSE ..._Refused" lines. Removed `prompts/helpers/dom_punishment_reason.prompt` (nothing rendered it).
+- Punishment follow-up: `PunishDecision.cpp` adds `ArmFollowup` / `SetFollowupEnabled` (natives `PunishFollowupArm`, `PunishFollowupSetEnabled`). An armed slave's next spoken line within 30 s goes to the new `prompts/decisions/dom/slave_punish_response.prompt` (`learned` / `defiant` / `unclear`) instead of `slave_misbehaved`. Its `direct_narration` lines are ignored while armed. The verdict sends ModEvent `SkyrimNet_DOM_PunishResponse` (strArg `"<verdict>|<reason>|<superior FormID>"`).
+- `SkyrimNet_DOM_Events.psc`: `OnPunished` arms the follow-up before narrating. New `OnPunishResponse`: `defiant` → `AddPunishmentReason` (same reason); `learned` → new `SKSE/Plugins/SkyrimNet_DOM/punish_praise_map.json` → `PraiseIndex` → `DOM_Mind.SetNextPraiseReasonSilent`, plus `RegisterEvent("Learned from punishment")`. `SkyrimNet_DOM_Main.psc`: `punish_followup_enabled` from `dom.events.punish_followup` (new bool, default true).
+- `Headers_Source/DOM/DOM_Core.psc` (local stub): added `GetJSONPraisingReasonIndexByName`, `GetJSONPraisingReasonNameByIndex`.
 - PAH Diary of Mine review: `punishment_reason.json` matches DOM 8.5.6d `PunishmentReasons.json`. A missing Master / Mistress is already DOM reason 13 `being disrespectful` (`DOM_Mind.IsNotRespectful`), so no new reason; the decision's `being_disrespectful` criterion covers it.
 
 ## 0.3.0
