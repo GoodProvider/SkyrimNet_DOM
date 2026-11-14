@@ -66,12 +66,33 @@ Do not dump internal-only state into external dialogue modes.
 | 0017 | orders | slave standing orders |
 | 0018 | promise / virgin | slave promise; virgin for all loaded |
 | 0030 | experience | slave counters + trauma_days + family history |
-| 0031 | love / loyal | slave syndrome sentence bands |
+| 0031 | love / loyal | slave syndrome sentence bands; the lowest band of a stat at 0 reads "None." |
+| 0305 | personality | one line per `training_mind` stat (from 0), then the SLAVE PROFILE |
+| 0515 | skills | vaginal / anal / oral: learning to give and to get pleasure |
 | 7200 | notifications | `## Slavery Events` |
 
 ## user_final_instructions
 
-`0551_dom_instructions.prompt` biases action selection for **slaves** (`DOMPlayerSlaveFaction` / `is_slave`). Prefer DOMSlave actions, gag context, etc. Obedience comes from `obedience.*`: one line per always-obedient mood, or a refusal level (`trained` to `defiant`) plus a mood line, then a long-term profile (`THE DEVOTED`, `THE PROFESSIONAL`, `THE HOLLOWED`) when one applies. The LLM's choice decides LLM orders, so this text sets how often slaves refuse. `owner_address.*` sets whether the slave calls their owner Master/Mistress, using the same respect check that picks DOM's voice lines.
+`0551_dom_instructions.prompt` biases action selection for **slaves** (`DOMPlayerSlaveFaction` / `is_slave`). Prefer DOMSlave actions, gag context, etc. Obedience comes from `obedience.*`: one line per always-obedient mood, or a refusal level (`trained` to `defiant`) plus a mood line, then one line naming the SLAVE PROFILE that `0305` describes in full. The LLM's choice decides LLM orders, so this text sets how often slaves refuse. `owner_address.*` sets whether the slave calls their owner Master/Mistress, using the same respect check that picks DOM's voice lines.
+
+### SLAVE PROFILE tiers
+
+`0305_dom_personality.prompt` describes the profile; `0551` recomputes only its name (the two files share no variables, so keep the logic identical). First match wins:
+
+| Profile | Condition |
+|---------|-----------|
+| CONSECRATED VESSEL | trained and `obedience.mood == "inlove"` |
+| STEADFAST SENTINEL | trained and mood `loyal` |
+| ADORING RELIC | trained and mood `jealous` / `depressed` / `insecure` (devotion with a crack in it) |
+| PROFESSIONAL | resignation and submission ≥ 95 |
+| ASSENTED | resignation or submission ≥ 80 |
+| HOLLOWED | resignation or submission ≥ 60 |
+| COWED | resignation or submission ≥ 40 |
+| REBEL | otherwise |
+
+"Trained" means submission, resignation, humiliation, fear and respect are all ≥ 95, and so is `anger` when it exists. Use ≥ 95, not `== 100`: the stats are floats cast to Int. The top tiers follow DOM's mood rather than `is_in_love` / `is_devoted`, because `IsInLove` is also true for `charmed` (a crush) and both flags change whenever the mood swings. The profile tracks `training_mind`, while `obedience.level` tracks DOM's refuse %, so a REBEL profile can occasionally appear next to "obeys nearly always". The two usually agree, so there is no gate for that.
+
+Tier ladder and top-tier names come from a community contributor (2026-11-13).
 
 Because each file is isolated:
 

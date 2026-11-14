@@ -1,37 +1,40 @@
 {% set show_internal = (render_mode == "full" or render_mode == "thoughts" or render_mode == "thought" or render_mode == "transform" or render_mode == "book" or render_mode == "equipment") %}
 {% set show_external_only = (render_mode == "dialogue_target") %}
 {% if ((actor_having_sex and show_external_only) or show_internal) and dom_actor.loaded and dom_actor.is_slave %}
-   - **Vaginal skill**: {%- if dom_actor.training_sex.vaginal < 25 -%} 
-     is terrible. only good as a vaginal fuck tool. 
-   {% else if dom_actor.training_sex.vaginal < 50 %} 
-     Mastered the basics of giving pleasure to others and themselves with vaginal sex.
-   {% else if dom_actor.training_sex.vaginal < 75 %} 
-     Good at giving pleasure to others and themselves with vaginal sex.
-   {% else if dom_actor.training_sex.vaginal < 95 %} 
-     Very good at giving pleasure to others and themselves with vaginal sex.
-   {% else %} 
-     Mastered vaginal sex, able to gift others and find for themselves the greatest of vaginal sex pleasures. 
+   - **Vaginal sex skill**:
+   {% if dom_actor.training_sex.vaginal < 25 %}
+     Untrained and clumsy. Gives little pleasure with their pussy and finds little in it for themselves.
+   {% else if dom_actor.training_sex.vaginal < 50 %}
+     Learning. Has the basics of giving pleasure with their pussy, and is starting to find pleasure in it too.
+   {% else if dom_actor.training_sex.vaginal < 75 %}
+     Skilled. Gives real pleasure with their pussy and enjoys receiving it.
+   {% else if dom_actor.training_sex.vaginal < 95 %}
+     Expert. Pleasures {{dom_actor.owner}} expertly with their pussy, and revels in the pleasure it brings them.
+   {% else %}
+     Mastered. Gives and finds the deepest pleasures their pussy can offer.
    {% endif %}
-   - **Anal skill**: {%- if dom_actor.training_sex.anal < 25 -%} 
-    is terrble. Ass only good as a fuck tool.
-   {% else if dom_actor.training_sex.anal < 50 %} 
-     Mastered the basics of giving pleasure to others and themselves with anal sex.
-   {% else if dom_actor.training_sex.anal < 75 %} 
-     Good at giving pleasure to others and themselves with anal sex.
-   {% else if dom_actor.training_sex.anal < 95 %} 
-     Very good at giving pleasure to others and themselves with anal sex.
-   {% else %} 
-     Mastered anal sex, able to gift others and find for themselves the greatest of anal sex pleasures. 
+   - **Anal sex skill**:
+   {% if dom_actor.training_sex.anal < 25 %}
+     Untrained and clumsy. Gives little pleasure with their ass and finds little in it for themselves.
+   {% else if dom_actor.training_sex.anal < 50 %}
+     Learning. Has the basics of giving pleasure with their ass, and is starting to find pleasure in it too.
+   {% else if dom_actor.training_sex.anal < 75 %}
+     Skilled. Gives real pleasure with their ass and enjoys receiving it.
+   {% else if dom_actor.training_sex.anal < 95 %}
+     Expert. Pleasures {{dom_actor.owner}} expertly with their ass, and revels in the pleasure it brings them.
+   {% else %}
+     Mastered. Gives and finds the deepest pleasures their ass can offer.
    {% endif %}
-   {% if dom_actor.training_sex.oral < 25 %} 
-     Terrible at oral sex. Mouth is only good as a fuck tool. 
-   {% else if dom_actor.training_sex.oral < 50 %} 
-     Mastered the basics of giving pleasure to others and themselves with oral sex.
-   {% else if dom_actor.training_sex.oral < 75 %} 
-     Good at giving pleasure to others and themselves with oral sex.
-   {% else if dom_actor.training_sex.oral < 95 %} 
-     Very good at giving pleasure to others and themselves with oral sex.
-   {% else %} 
-     Mastered oral sex, able to gift others and find for themselves the greatest of oral sex pleasures. 
+   - **Oral sex skill**:
+   {% if dom_actor.training_sex.oral < 25 %}
+     Untrained and clumsy. Gives little pleasure with their mouth and finds little in it for themselves.
+   {% else if dom_actor.training_sex.oral < 50 %}
+     Learning. Has the basics of giving pleasure with their mouth, and is starting to find pleasure in it too.
+   {% else if dom_actor.training_sex.oral < 75 %}
+     Skilled. Gives real pleasure with their mouth and enjoys receiving it.
+   {% else if dom_actor.training_sex.oral < 95 %}
+     Expert. Pleasures {{dom_actor.owner}} expertly with their mouth, and revels in the pleasure it brings them.
+   {% else %}
+     Mastered. Gives and finds the deepest pleasures their mouth can offer.
    {% endif %}
 {% endif %}

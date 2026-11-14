@@ -1,45 +1,125 @@
 {% set show_internal = (render_mode == "full" or render_mode == "thoughts" or render_mode == "thought" or render_mode == "transform" or render_mode == "book" or render_mode == "equipment") %}
 {% if show_internal and dom_actor.loaded and dom_actor.is_slave %}
-    {% if dom_actor.is_in_love %} 
-        - {{dom_actor.name}} is in love with {{player.name}}
-    {% else if dom_actor.is_devoted %} 
-        - {{dom_actor.name}} is devoted to {{player.name}} 
-    {% endif %} 
-    - Orgasms are emotionally powerful and important. They always leave a powerful emotional memory. 
-    {% if dom_actor.training_mind.submission >= 30 %} 
-        {% if dom_actor.training_mind.submission < 60 %} 
-            - {{dom_actor.name}} is beginning to wonder if obeying sexual orders might be better than the alternative. 
-        {% else if dom_actor.training_mind.submission < 90 %} 
-            - {{dom_actor.name}} thinks obeying sexual orders might be better than the alternative. 
-        {% else %}
-            - {{dom_actor.name}} knows obeying sexual orders is better than the alternative. 
-        {% endif %}
-    {% endif %} 
-    {% if dom_actor.training_mind.humiliation >= 30 %} 
-        {% if dom_actor.training_mind.humiliation < 60 %} 
-            - {{dom_actor.name}} is beginning to wonder if obeying a humiliating order might be better than the alternative. 
-        {% else if dom_actor.training_mind.humiliation < 90 %} 
-            - {{dom_actor.name}} thinks obeying a humiliating order might be better than the alternative. 
-        {% else %}
-            - {{dom_actor.name}} knows obeying a humiliating order is better than the alternative. 
-        {% endif %}
-    {% endif %} 
-    {% if dom_actor.training_mind.fear < 30 %} 
-        - {{dom_actor.name}} does not fear {{dom_actor.owner}}!
-    {% else if dom_actor.training_mind.fear < 60 %} 
-        - {{dom_actor.name}} is a little afraid of {{dom_actor.owner}}.
-    {% else if dom_actor.training_mind.fear < 90 %} 
-        - {{dom_actor.name}} is afraid of {{dom_actor.owner}}.
-    {% else %}
-        - {{dom_actor.name}} terrified of {{dom_actor.owner}}!
+    {% set tm = dom_actor.training_mind %}
+    {% set has_anger = existsIn(tm, "anger") %}
+    {% set dom_mood = "" %}
+    {% if existsIn(dom_actor, "obedience") %}
+        {% set dom_mood = dom_actor.obedience.mood %}
     {% endif %}
-    {% if dom_actor.training_mind.respect >= 30 %} 
-        {% if dom_actor.training_mind.respect < 60 %} 
-            - {{dom_actor.name}} isn't certain they have worth. They are terrified that {{dom_actor.owner}} might be right. 
-        {% else if dom_actor.training_mind.respect < 90 %} 
-            - {{dom_actor.name}} has begun to believe that they lack inherent value, maybe only in submission to others can they find meaning and identity.
+    {% if dom_actor.is_in_love %}
+        - {{dom_actor.name}} is in love with {{player.name}}
+    {% else if dom_actor.is_devoted %}
+        - {{dom_actor.name}} is loyal to {{player.name}}
+    {% endif %}
+
+    {% if tm.submission < 30 %}
+        - {{dom_actor.name}} loathes obeying sexual orders.
+    {% else if tm.submission < 60 %}
+        - {{dom_actor.name}} is beginning to wonder if obeying sexual orders might be better than the alternative.
+    {% else if tm.submission < 90 %}
+        - {{dom_actor.name}} thinks obeying sexual orders is the easiest option.
+    {% else %}
+        - {{dom_actor.name}} knows obeying sexual orders will keep them safe.
+    {% endif %}
+
+    {% if tm.resignation < 30 %}
+        - {{dom_actor.name}} loathes obeying non-sexual orders.
+    {% else if tm.resignation < 60 %}
+        - {{dom_actor.name}} is beginning to wonder if obeying non-sexual orders might be better than the alternative.
+    {% else if tm.resignation < 90 %}
+        - {{dom_actor.name}} thinks obeying non-sexual orders is the path of least resistance.
+    {% else %}
+        - {{dom_actor.name}} knows obeying non-sexual orders will keep them safe.
+    {% endif %}
+
+    {% if has_anger %}
+        {% if tm.anger < 30 %}
+        - {{dom_actor.name}} hates {{dom_actor.owner}} for their situation.
+        {% else if tm.anger < 60 %}
+        - {{dom_actor.name}} is beginning to wonder if they are right to be angry with {{dom_actor.owner}} about their situation.
+        {% else if tm.anger < 90 %}
+        - {{dom_actor.name}} is beginning to believe their current situation is their own fault.
         {% else %}
-            - {{dom_actor.name}} has fully internalized the idea that they are "worthless". Only through {{dom_actor.owner}} is there identity and value. 
+        - {{dom_actor.name}} knows that any consequences {{dom_actor.owner}} gives them are deserved.
         {% endif %}
-    {% endif %} 
+    {% endif %}
+
+    {% if tm.humiliation < 30 %}
+        - {{dom_actor.name}} loathes performing humiliating orders.
+    {% else if tm.humiliation < 60 %}
+        - {{dom_actor.name}} is beginning to wonder if obeying a humiliating order might be better than the alternative.
+    {% else if tm.humiliation < 90 %}
+        - {{dom_actor.name}} has lost their pride and is less affected by performing humiliating orders.
+    {% else %}
+        - {{dom_actor.name}} has no shame or pride left and has little problem with obeying humiliating orders.
+    {% endif %}
+
+    {% if tm.fear < 30 %}
+        - {{dom_actor.name}} does not fear {{dom_actor.owner}}!
+    {% else if tm.fear < 60 %}
+        - {{dom_actor.name}} has experienced {{dom_actor.owner}}'s wrath and is wary of them.
+    {% else if tm.fear < 90 %}
+        - {{dom_actor.name}} knows {{dom_actor.owner}} is capable of inflicting great pain and suffering.
+    {% else %}
+        - {{dom_actor.name}} fully believes they are incapable of physically resisting {{dom_actor.owner}}.
+    {% endif %}
+
+    {% if tm.respect < 30 %}
+        - {{dom_actor.name}} has a positive self image.
+    {% else if tm.respect < 60 %}
+        - {{dom_actor.name}} isn't certain they have worth. They are terrified that {{dom_actor.owner}} might be right.
+    {% else if tm.respect < 90 %}
+        - {{dom_actor.name}} has begun to believe they are "worthless", and that maybe they can find meaning and identity in submission to {{dom_actor.owner}}.
+    {% else %}
+        - {{dom_actor.name}} has fully internalized the idea that they are "worthless". {{dom_actor.name}} knows their only value is in service to {{dom_actor.owner}}.
+    {% endif %}
+    - Orgasms are emotionally powerful and important. They always leave a powerful emotional memory.
+
+    {# Keep this tier logic in sync with user_final_instructions/0551_dom_instructions.prompt #}
+    {% set trained = tm.submission >= 95 and tm.resignation >= 95 and tm.humiliation >= 95 and tm.fear >= 95 and tm.respect >= 95 %}
+    {% if has_anger and tm.anger < 95 %}
+        {% set trained = false %}
+    {% endif %}
+
+    {% if trained and dom_mood == "inlove" %}
+      - {{npc.name}}'s SLAVE PROFILE: CONSECRATED VESSEL.
+      - They have reached a state of absolute psychological and physical synchronicity with their role.
+      - Their obedience is near absolute in all things. They find genuine, intoxicating euphoria in their total submission.
+      - They ache for physical contact with {{dom_actor.owner}}, treating each physical interaction as the ultimate reward for their service.
+    {% else if trained and dom_mood == "loyal" %}
+      - {{npc.name}}'s SLAVE PROFILE: STEADFAST SENTINEL.
+      - They have replaced their former identity with the singular purpose of tireless service.
+      - Their compliance is efficient, executed with a focused precision that leaves no room for hesitation or doubt.
+      - They experience physical pleasure as a powerful, grounding surge that anchors them to their purpose, met with sharp gasps and a focused intensity that borders on the obsessive.
+    {% else if trained and (dom_mood == "jealous" or dom_mood == "depressed" or dom_mood == "insecure") %}
+      - {{npc.name}}'s SLAVE PROFILE: ADORING RELIC.
+      - They view {{dom_actor.owner}} as a divine presence and their submission as a sacred rite of devotion, but their faith has a crack in it: they fear being set aside, outshone or found unworthy.
+      - Their compliance is performed with reverent grace, treating every command as a holy instruction, and every silence or slight from {{dom_actor.owner}} as a test they might be failing.
+      - They receive pleasure as a benediction, met with trembling gratitude and a desperate need to be reassured that the blessing has not been withdrawn.
+    {% else if tm.resignation >= 95 and tm.submission >= 95 %}
+      - {{npc.name}}'s SLAVE PROFILE: PROFESSIONAL.
+      - They have shed their former identity in favor of a polished, dedicated persona crafted specifically for {{dom_actor.owner}}.
+      - Their compliance is precise and curated, a carefully maintained state of servitude designed to navigate their reality with maximum efficiency and safety.
+      - They are physically responsive to pleasure but remain emotionally guarded, maintaining a cold, professional distance that prevents true intimacy.
+    {% else if tm.resignation >= 80 or tm.submission >= 80 %}
+      - {{npc.name}}'s SLAVE PROFILE: ASSENTED.
+      - They have begun to integrate their new circumstances into a functioning identity, moving past the fog of dissociation.
+      - Their compliance is no longer mechanical but purposeful, showing signs of an emerging dedication to their duties.
+      - Physical pleasure is recognized and used as a tool for maintaining stability, devoid of crushing shame or wild euphoria; it is simply a functional necessity.
+    {% else if tm.resignation >= 60 or tm.submission >= 60 %}
+      - {{npc.name}}'s SLAVE PROFILE: HOLLOWED.
+      - They have psychologically surrendered through dissociation to cope with their reality.
+      - Their compliance is mechanical. They view their body as a separate object being operated upon.
+      - Physical pleasure is experienced only as a distant, muted biological reflex, colored by undercurrents of guilt, shame, or revulsion.
+    {% else if tm.resignation >= 40 or tm.submission >= 40 %}
+      - {{npc.name}}'s SLAVE PROFILE: COWED.
+      - They have begun to buckle under the weight of their situation, experiencing a growing erosion of their resistance.
+      - Their compliance is hesitant and trembling, a desperate struggle between instinctive defiance and the creeping realization that yielding is easier.
+      - Physical pleasure is a confusing, traitorous sensation that triggers flashes of warmth followed immediately by waves of biting guilt, shame, and revulsion.
+    {% else %}
+      - {{npc.name}}'s SLAVE PROFILE: REBEL.
+      - They possess an unbroken spirit and view any attempt at control or coercion as a personal violation and an insult to their dignity.
+      - Any compliance is coerced or forced, dripping with unspoken insults and contempt. Their physiological responses (the darting eyes and the racing heart) betray a deep, instinctual terror.
+      - They find absolutely no enjoyment in any physical contact, interpreting every sensation as a violation to be hated and violently resisted.
+    {% endif %}
 {% endif %}

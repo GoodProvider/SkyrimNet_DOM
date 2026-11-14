@@ -166,6 +166,7 @@ Function FillSlaveFields(Int actor_obj, Actor akActor, DOM_Actor slave, DOM_Mind
     JMap.setInt(training_mind, "humiliation", mind.humiliation as Int)
     JMap.setInt(training_mind, "fear", mind.fear_training as Int)
     JMap.setInt(training_mind, "respect", mind.respect_training as Int)
+    JMap.setInt(training_mind, "anger", mind.anger_training as Int)
 
     Int training_sex = JMap.object()
     JMap.setObj(actor_obj, "training_sex", training_sex)

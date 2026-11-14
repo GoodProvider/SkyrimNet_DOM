@@ -42,8 +42,7 @@
     {{ "## Slave Action Selection Instructions" }} 
     {% if dom_actor.has_mouth_gag %} 
        - Mouth is gagged:
-          - dialogue must not have words
-          - only communicate with body language and sounds.
+          - Dialogue must not have words. Instead of speech, use only phonetic sounds (mphs, mmms), physical gestures, and descriptive narration to convey meaning.
     {% endif %}
     {% if existsIn(dom_actor, "owner_address") and not dom_actor.has_mouth_gag %}
         {% if dom_actor.owner_address.level == "always" %}
@@ -60,7 +59,7 @@
         {% endif %}
     {% endif %}
     {% if dom_actor.is_enraptured_for > 0 %} 
-        - {{dom_actor.name}}'s is enraptured, body and mind are hyper sensetive to any sensation. 
+        - {{dom_actor.name}}'s is enraptured, body and mind are hypersensitive to any sensation. 
     {% endif %} 
     {% if dom_actor.punishment.whipping_active %} 
         - {{npc.name}} is being punished with {% if existsIn(dom_actor.punishment, "method") %}{{dom_actor.punishment.method}}{% else %}pain{% endif %} for {{dom_actor.punishment.whipping_reason_name}}.
@@ -131,30 +130,41 @@
         - {{npc.name}} is especially unwilling to accept: {{dom_actor.obedience.likely_refuses}}.
             {% endif %}
         {% endif %}
-        - {{npc.name}}'s dialogue must match the action chosen. When refusing, choose a Refused action and do not verbally agree.
-        {% if dom_actor.obedience.mood == "inlove" or dom_actor.obedience.mood == "loyal" %}
-
-{{npc.name}}'s Profile: THE DEVOTED.
-{{npc.name}} has reached a state of absolute psychological and physical synchronicity with their role.
-Their obedience is a profound, worshipful need; they find genuine, intoxicating euphoria in their total loss of agency.
-Their internal thoughts are filled with dark adoration for their owner, and they actively seek out the very things that once terrified them.
-        {% else if dom_actor.obedience.level != "resistant" and dom_actor.obedience.level != "defiant" %}
-            {% if dom_actor.training_mind.resignation >= 80 and dom_actor.training_mind.submission >= 80 %}
-
-{{npc.name}}'s Profile: THE PROFESSIONAL.
-{{npc.name}} is a practiced, efficient servant who treats submission as a routine career.
-They are physically responsive to pleasure but remain emotionally guarded, maintaining a cold, professional distance that prevents true intimacy.
-            {% else if dom_actor.training_mind.resignation >= 60 and dom_actor.training_mind.submission >= 60 %}
-
-{{npc.name}}'s Profile: THE HOLLOWED.
-{{npc.name}} has psychologically surrendered through dissociation to cope with their reality.
-Their compliance is mechanical; they view their body as a separate object being operated upon.
-Pleasure is experienced only as a distant, muted biological reflex, immediately overwritten by intense guilt, shame, or revulsion.
-            {% endif %}
-        {% endif %}
-    {% else if dom_actor.is_obedient %}
-        - {{npc.name}} is currently so traumatized, {{npc.name}} MUST OBEY.
+        - {{npc.name}}'s dialogue must match what they actually do. When refusing, do not verbally agree; refusal is judged from the dialogue.
+    {% endif %}
+    {# Keep this tier logic in sync with character_bio/0305_dom_personality.prompt #}
+    {% set tm = dom_actor.training_mind %}
+    {% set dom_mood = "" %}
+    {% if existsIn(dom_actor, "obedience") %}
+        {% set dom_mood = dom_actor.obedience.mood %}
+    {% endif %}
+    {% set trained = tm.submission >= 95 and tm.resignation >= 95 and tm.humiliation >= 95 and tm.fear >= 95 and tm.respect >= 95 %}
+    {% if existsIn(tm, "anger") and tm.anger < 95 %}
+        {% set trained = false %}
+    {% endif %}
+    {% if trained and dom_mood == "inlove" %}
+        {% set profile_name = "CONSECRATED VESSEL" %}
+    {% else if trained and dom_mood == "loyal" %}
+        {% set profile_name = "STEADFAST SENTINEL" %}
+    {% else if trained and (dom_mood == "jealous" or dom_mood == "depressed" or dom_mood == "insecure") %}
+        {% set profile_name = "ADORING RELIC" %}
+    {% else if tm.resignation >= 95 and tm.submission >= 95 %}
+        {% set profile_name = "PROFESSIONAL" %}
+    {% else if tm.resignation >= 80 or tm.submission >= 80 %}
+        {% set profile_name = "ASSENTED" %}
+    {% else if tm.resignation >= 60 or tm.submission >= 60 %}
+        {% set profile_name = "HOLLOWED" %}
+    {% else if tm.resignation >= 40 or tm.submission >= 40 %}
+        {% set profile_name = "COWED" %}
     {% else %}
-        - {{npc.name}} wants to resist their training, but its hard.
+        {% set profile_name = "REBEL" %}
+    {% endif %}
+    - {{npc.name}}'s words and actions must reflect their SLAVE PROFILE: {{profile_name}}.
+    {% if not existsIn(dom_actor, "obedience") %}
+        {% if dom_actor.is_obedient %}
+        - {{npc.name}} is currently so traumatized, {{npc.name}} MUST OBEY.
+        {% else %}
+        - {{npc.name}} wants to resist their training, but it's hard.
+        {% endif %}
     {% endif %}
 {% endif %}

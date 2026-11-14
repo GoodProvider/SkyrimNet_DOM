@@ -1,73 +1,91 @@
 {% set show_internal = (render_mode == "full" or render_mode == "thoughts" or render_mode == "thought" or render_mode == "transform" or render_mode == "book" or render_mode == "equipment") %}
 {% if show_internal and dom_actor.loaded and dom_actor.is_slave and existsIn(dom_actor, "love") and existsIn(dom_actor, "loyal") %}
     {% if dom_actor.love.desire > 0 or dom_actor.love.fascination > 0 or dom_actor.love.admiration > 0 %}
-        - **Love desire**: {%- if dom_actor.love.desire < 25 -%}
-          little romantic desire for {{player.name}}.
+- **Romantic desire for {{player.name}}**: 
+        {% if dom_actor.love.desire <= 0 %}
+          None.
+        {% else if dom_actor.love.desire < 25 %}
+          Budding romantic desire for {{player.name}}.
         {% else if dom_actor.love.desire < 50 %}
-          growing romantic desire for {{player.name}}.
+          Simmering romantic desire for {{player.name}}.
         {% else if dom_actor.love.desire < 75 %}
-          strong romantic desire for {{player.name}}.
+          Aching desire for {{player.name}}.
         {% else if dom_actor.love.desire < 95 %}
-          intense romantic desire for {{player.name}}.
+          Insatiable desire for {{player.name}}.
         {% else %}
-          overwhelming romantic desire for {{player.name}}.
+          Overwhelming romantic desire for {{player.name}}.
         {% endif %}
-        - **Love fascination**: {%- if dom_actor.love.fascination < 25 -%}
-          barely fascinated by {{player.name}}.
+- **Fascination for {{player.name}}**: 
+        {% if dom_actor.love.fascination <= 0 %}
+          None.
+        {% else if dom_actor.love.fascination < 25 %}
+          Budding fascination for {{player.name}}.
         {% else if dom_actor.love.fascination < 50 %}
-          somewhat fascinated by {{player.name}}.
+          Somewhat fascinated by {{player.name}}.
         {% else if dom_actor.love.fascination < 75 %}
-          deeply fascinated by {{player.name}}.
+          Deeply fascinated by {{player.name}}.
         {% else if dom_actor.love.fascination < 95 %}
-          consumed by fascination with {{player.name}}.
+          Utterly fascinated by {{player.name}}.
         {% else %}
-          utterly fascinated by {{player.name}}.
+          Consumed by fascination for {{player.name}}.
         {% endif %}
-        - **Love admiration**: {%- if dom_actor.love.admiration < 25 -%}
-          little admiration for {{player.name}}.
+- **Admiration for {{player.name}}**: 
+        {% if dom_actor.love.admiration <= 0 %}
+          None.
+        {% else if dom_actor.love.admiration < 25 %}
+          Flickering admiration for {{player.name}}.
         {% else if dom_actor.love.admiration < 50 %}
-          some admiration for {{player.name}}.
+          Steady admiration for {{player.name}}.
         {% else if dom_actor.love.admiration < 75 %}
-          strong admiration for {{player.name}}.
+          Fanatical admiration for {{player.name}}.
         {% else if dom_actor.love.admiration < 95 %}
-          deep admiration for {{player.name}}.
+          Blind admiration for {{player.name}}.
         {% else %}
-          worshipful admiration for {{player.name}}.
+          Thinks {{player.name}} is the pinnacle of humanity!
         {% endif %}
     {% endif %}
     {% if dom_actor.loyal.worship > 0 or dom_actor.loyal.absolution > 0 or dom_actor.loyal.devotion > 0 %}
-        - **Loyal worship**: {%- if dom_actor.loyal.worship < 25 -%}
-          little worshipful loyalty.
+- **Worship of {{player.name}}**: 
+        {% if dom_actor.loyal.worship <= 0 %}
+          None.
+        {% else if dom_actor.loyal.worship < 25 %}
+          Budding worship of {{player.name}}.
         {% else if dom_actor.loyal.worship < 50 %}
-          emerging worshipful loyalty to {{player.name}}.
+          Simmering worship of {{player.name}}.
         {% else if dom_actor.loyal.worship < 75 %}
-          strong worshipful loyalty to {{player.name}}.
+          Strong worship of {{player.name}}.
         {% else if dom_actor.loyal.worship < 95 %}
-          deep worshipful loyalty to {{player.name}}.
+          Intense worship of {{player.name}}.
         {% else %}
-          total worshipful loyalty to {{player.name}}.
+          Believes {{player.name}} is a divine force incarnate.
         {% endif %}
-        - **Loyal absolution**: {%- if dom_actor.loyal.absolution < 25 -%}
-          little need for {{player.name}}'s absolution.
+- **Absolution need from {{player.name}}**: 
+        {% if dom_actor.loyal.absolution <= 0 %}
+          None.
+        {% else if dom_actor.loyal.absolution < 25 %}
+          Begins to crave {{player.name}}'s absolution.
         {% else if dom_actor.loyal.absolution < 50 %}
-          seeks some absolution from {{player.name}}.
+          Seeks {{player.name}}'s absolution.
         {% else if dom_actor.loyal.absolution < 75 %}
-          strongly seeks absolution from {{player.name}}.
+          Desires {{player.name}}'s absolution.
         {% else if dom_actor.loyal.absolution < 95 %}
-          desperately needs absolution from {{player.name}}.
+          Desperately needs {{player.name}}'s absolution.
         {% else %}
-          exists only for absolution from {{player.name}}.
+          Exists only because of {{player.name}}'s absolution.
         {% endif %}
-        - **Loyal devotion**: {%- if dom_actor.loyal.devotion < 25 -%}
-          little devoted loyalty.
+- **Devotion to {{player.name}}**: 
+        {% if dom_actor.loyal.devotion <= 0 %}
+          None.
+        {% else if dom_actor.loyal.devotion < 25 %}
+          Budding devotion to {{player.name}}.
         {% else if dom_actor.loyal.devotion < 50 %}
-          growing devoted loyalty to {{player.name}}.
+          Growing devotion to {{player.name}}.
         {% else if dom_actor.loyal.devotion < 75 %}
-          strong devoted loyalty to {{player.name}}.
+          Profound devotion to {{player.name}}.
         {% else if dom_actor.loyal.devotion < 95 %}
-          deep devoted loyalty to {{player.name}}.
+          Absolute devotion to {{player.name}}.
         {% else %}
-          absolute devoted loyalty to {{player.name}}.
+          Total and unconditional devotion to {{player.name}}.
         {% endif %}
     {% endif %}
 {% endif %}
