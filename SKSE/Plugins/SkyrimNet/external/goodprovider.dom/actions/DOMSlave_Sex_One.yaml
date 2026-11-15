@@ -18,6 +18,9 @@ parameterMapping:
   - type: dynamic
     name: position
     description: standing|laying|kneeling
+  - type: static
+    name: rollObedience
+    value: false
 eligibilityRules:
   - conditions:
       - decoratorName: is_in_faction

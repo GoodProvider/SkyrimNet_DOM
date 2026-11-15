@@ -18,6 +18,9 @@ parameterMapping:
   - type: static
     name: position
     value: ""
+  - type: static
+    name: rollObedience
+    value: false
 eligibilityRules:
   - conditions:
       - decoratorName: is_in_faction

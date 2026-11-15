@@ -1,0 +1,108 @@
+[15:36:13.391] [15584] [I] SkyrimNet_DOM v0-2-0-0
+[15:36:13.391] [15584] [I] SkyrimNet_DOM loading
+[15:36:13.391] [15584] [I] Installed Character::NotifyAnimationGraph hook
+[15:36:13.391] [15584] [I] SkyrimNet_DOM loaded
+[15:36:33.454] [45420] [I] Registered SkyrimNet_DOM_Native Papyrus functions
+[15:36:47.846] [17324] [I] PunishDecision: installed (SkyrimNet PublicAPI v14, 4 event types)
+[15:36:58.231] [43828] [I] PunishDecision: enabled
+[15:36:58.248] [8016 ] [I] PunishDecision: punishment follow-up enabled
+[15:36:58.964] [32456] [I] PunishDecision: enabled
+[15:36:58.981] [43828] [I] PunishDecision: punishment follow-up enabled
+[15:37:28.324] [7004 ] [I] AnimEvent 29000D95 IdleForceDefaultState -> -
+[15:37:28.357] [7004 ] [I] AnimEvent 29000D95 MotionDrivenIdle -> -
+[15:37:29.497] [8016 ] [I] AnimEvent 29000D95 IdleForceDefaultState -> -
+[15:37:31.262] [20680] [I] AnimEvent 29000D95 IdleForceDefaultState -> -
+[15:37:31.647] [32456] [I] AnimEvent 29000D95 FB_BootyDoggy_A1_S1 -> -
+[15:37:34.395] [43828] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn's body jars with each thrust, breath leaving her in short broken sounds* Ahh, huuhh, master, please, slowly.
+[15:37:34.671] [8016 ] [I] PunishDecision: 29000D95 Coralyn -> none (p=-1.00)
+[15:37:35.790] [20680] [I] AnimEvent 29000D95 FB_BootyDoggy_A1_S2 -> -
+[15:37:50.276] [20680] [I] AnimEvent 29000D95 IdleForceDefaultState -> -
+[15:37:50.693] [8016 ] [I] AnimEvent 29000D95 FB_BootyDoggy_A1_S1 -> -
+[15:39:04.781] [8016 ] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn's shoulders press into the dirt as he drives into her, a ragged cry tearing from her throat* Hahh! Ahh, mercy, master!
+[15:39:04.955] [20680] [I] PunishDecision: 29000D95 Coralyn -> none (p=-1.00)
+[15:39:46.481] [7004 ] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn's arms tremble, spine bowing as she is driven forward* Ahh, huuhh, I feel it, master, I feel it.
+[15:39:46.637] [32456] [I] PunishDecision: 29000D95 Coralyn -> none (p=-1.00)
+[15:39:51.510] [20680] [I] AnimEvent 29000D95 FB_BootyDoggy_A1_S2 -> -
+[15:40:16.060] [32456] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn's cheek burns as she blinks hard, her hips answering him almost against her will.* Hahh, ahh, my own pleasure, yes, I am trying.
+[15:40:16.197] [40592] [I] PunishDecision: 29000D95 Coralyn -> none (p=-1.00)
+[15:40:26.988] [8016 ] [I] AnimEvent 29000D95 FB_BootyDoggy_A1_S3 -> -
+[15:40:34.148] [7004 ] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): continue scene
+[15:40:34.395] [7004 ] [I] PunishDecision: 29000D95 Coralyn -> none (p=-1.00)
+[15:40:35.280] [20680] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn's hips stutter as her cheek throbs, tears cutting clean lines through the dirt on her face* Haah, my own pleasure, ahh, I am chasing it, master, I swear it.
+[15:40:35.413] [8016 ] [I] PunishDecision: 29000D95 Coralyn -> crying (p=-1.00)
+[15:40:41.480] [43828] [I] AnimEvent 29000D95 FB_BootyDoggy_A1_S4 -> -
+[15:40:59.065] [7004 ] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): Coralyn agrees to Bob's request to be selfish, focus on your own pleasure.
+[15:40:59.228] [7004 ] [I] PunishDecision: 29000D95 Coralyn -> none (p=-1.00)
+[15:40:59.925] [15584] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn's hips rock back against him, breath ragged on her lips* Hahh, m-my own pleasure, ahh, I am reaching for it, master!
+[15:41:00.072] [15584] [I] PunishDecision: 29000D95 Coralyn -> none (p=-1.00)
+[15:41:09.173] [15584] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn's scorched cheek cools under the golden light, her hips still rocking* Haah, the sting fades, ahh, you mend what you strike.
+[15:41:09.290] [15584] [I] PunishDecision: 29000D95 Coralyn -> being disrespectful (p=-1.00)
+[15:41:14.878] [40592] [I] AnimEvent 29000D95 FB_BootyDoggy_A1_S5 -> -
+[15:41:31.871] [40592] [I] AnimEvent 29000D95 IdleForceDefaultState -> -
+[15:41:32.284] [32456] [I] AnimEvent 29000D95 FB_LoversDoggy_A1_S1 -> -
+[15:41:34.060] [7004 ] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn's whole frame goes slack and shuddering as the orgasm rolls through her, her dripping sex clenching around him* Haah, ahh, it has taken me, master, I cannot think.
+[15:41:34.221] [43828] [I] PunishDecision: 29000D95 Coralyn -> orgasming (p=-1.00)
+[15:41:47.798] [43828] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn sways into his chest, rope tugging at her throat as her lips part under his* Mmh, hahh, yes, hold me, I am here.
+[15:41:47.915] [43828] [I] PunishDecision: 29000D95 Coralyn -> none (p=-1.00)
+[15:41:59.728] [15584] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn shudders violently in his arms, her body peaking in a second wave of release* Haah, hooh, it is too much, master,
+[15:41:59.922] [8016 ] [I] PunishDecision: 29000D95 Coralyn -> orgasming (p=-1.00)
+[15:42:19.008] [40592] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn's head snaps to the side, her vision blurring with tears* Hahh, huuhh, I will, master, I'll be selfish,
+[15:42:19.129] [32456] [I] PunishDecision: 29000D95 Coralyn -> crying (p=-1.00)
+[15:42:31.893] [20680] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn's body spasms in a mindless peak, her mind dissolving as she continues orgasming* Haah, hooh, I cannot, master, I cannot stop,
+[15:42:32.052] [8016 ] [I] PunishDecision: 29000D95 Coralyn -> orgasming (p=-1.00)
+[15:43:57.596] [20680] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn sways, her mind a white void of shivering rapture* Hooh, ahh, it is all I see, master,
+[15:43:57.732] [43828] [I] PunishDecision: 29000D95 Coralyn -> none (p=-1.00)
+[15:44:12.521] [40592] [I] AnimEvent 29000D95 FB_LoversDoggy_A1_S2 -> -
+[15:44:15.679] [8016 ] [I] AnimEvent 29000D95 FB_LoversDoggy_A1_S3 -> -
+[15:44:25.559] [20680] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): Coralyn focused on her own pleasure. Bob focused on his own pleasure.
+[15:44:25.729] [40592] [I] PunishDecision: 29000D95 Coralyn -> none (p=-1.00)
+[15:44:26.655] [40592] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn's hips surge back, meeting him with desperate, mindless force* Hahh, hooh, it feels so good, master,
+[15:44:26.771] [7004 ] [I] PunishDecision: 29000D95 Coralyn -> none (p=-1.00)
+[15:45:06.830] [40592] [I] AnimEvent 29000D95 FB_LoversDoggy_A1_S4 -> -
+[15:45:07.692] [20680] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn's hips buck as a feverish flush spreads across her skin, her mouth hanging open.* Ahh, hooh, joy, is that what this burning is called, master?
+[15:45:07.823] [7004 ] [I] PunishDecision: 29000D95 Coralyn -> moaning (p=-1.00)
+[15:45:45.195] [20680] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn shudders, her back arching as she pushes back to meet him, her mind white and formless.* Hahh, hooh, burn it all away, master, there is nothing left.
+[15:45:45.325] [40592] [I] PunishDecision: 29000D95 Coralyn -> none (p=-1.00)
+[15:46:16.792] [32456] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn's spine seizes as the cold bottle breaches her, a ragged cry tearing loose.* Ahh, huuhh, it pushes deep, master!
+[15:46:17.043] [7004 ] [I] PunishDecision: 29000D95 Coralyn -> crying (p=-1.00)
+[15:46:27.762] [8016 ] [I] AnimEvent 29000D95 FB_LoversDoggy_A1_S5 -> -
+[15:46:32.711] [8016 ] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn collapses forward, her body twitching in the afterglow of her release* Ahh, huuhh, it is too much, master,
+[15:46:32.832] [40592] [I] PunishDecision: 29000D95 Coralyn -> orgasming (p=-1.00)
+[15:46:40.079] [8016 ] [I] AnimEvent 29000D95 IdleForceDefaultState -> -
+[15:46:40.513] [8016 ] [I] AnimEvent 29000D95 Leito_Kissing_A1_S1 -> -
+[15:46:44.312] [7004 ] [I] AnimEvent 29000D95 Leito_Kissing_A1_S2 -> -
+[15:47:19.288] [20680] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): Coralyn focused on her own pleasure.
+[15:47:19.435] [8016 ] [I] PunishDecision: 29000D95 Coralyn -> none (p=-1.00)
+[15:47:20.022] [40592] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn shudders as his tongue forces into her mouth, her bound body pressing against him, half-strangled* Mmhh, huuhh, please, have mercy, master.
+[15:47:20.205] [43828] [I] PunishDecision: 29000D95 Coralyn -> begging to stop (p=-1.00)
+[15:48:02.127] [7004 ] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn's whole body trembles, her cheeks wet and her wrists straining uselessly against the rope.* Hahh, a blessing, huuhh, then why does it hurt.
+[15:48:02.257] [20680] [I] PunishDecision: 29000D95 Coralyn -> struggling (p=-1.00)
+[15:48:14.346] [40592] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn's breath hitches against his mouth, her bound hands twitching at her sides.* Ahh, huuhh, a blessing that cuts, master.
+[15:48:14.492] [32456] [I] PunishDecision: 29000D95 Coralyn -> none (p=-1.00)
+[15:48:30.810] [8016 ] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn trembles, tears sliding down her cheeks as his words settle over her.* Hahh, huuhh, then break the lie, master, I am tired of it.
+[15:48:30.960] [32456] [I] PunishDecision: 29000D95 Coralyn -> crying (p=-1.00)
+[15:48:55.498] [40592] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn's breath hitches against the rope at her throat, her bound shoulders slackening.* Hahh, a shared journey, huuhh, then walk beside me, master.
+[15:48:55.647] [43828] [I] PunishDecision: 29000D95 Coralyn -> none (p=-1.00)
+[15:49:09.696] [7004 ] [I] AnimEvent 29000D95 Leito_Kissing_A1_S3 -> -
+[15:49:11.896] [8016 ] [I] AnimEvent 29000D95 IdleForceDefaultState -> -
+[15:49:12.054] [8016 ] [I] AnimEvent 29000D95 IdleHDRight -> -
+[15:49:13.826] [43828] [I] AnimEvent 29000D95 DoMLeito_FemaleSolo_A1_S3 -> -
+[15:49:14.076] [32456] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[15:49:14.076] [32456] [I] AnimEvent 29000D95 TurnLeft -> -
+[15:49:14.093] [8016 ] [I] AnimEvent 29000D95 turnStop -> -
+[15:49:14.697] [40592] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn lies still against him, the rope biting softly at her throat as her breathing slows.* Huuhh, the journey is done, master, may I rest now?
+[15:49:14.829] [20680] [I] PunishDecision: 29000D95 Coralyn -> none (p=-1.00)
+[15:49:15.346] [43828] [I] AnimEvent 29000D95 DoMLeito_FemaleSolo_A1_S4 -> -
+[15:49:37.131] [32456] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn's hand stills between her thighs, her tear-streaked face turning toward him.* Ahh, thank you, master, I will be still.
+[15:49:37.299] [7004 ] [I] PunishDecision: 29000D95 Coralyn -> crying (p=-1.00)
+[15:49:59.015] [32456] [I] AnimEvent 29000D95 IdleForceDefaultState -> -
+[15:49:59.315] [40592] [I] AnimEvent 29000D95 IdleHDRight -> -
+[15:49:59.349] [20680] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[15:49:59.366] [43828] [I] AnimEvent 29000D95 NPC_TurnLeft180 -> -
+[15:50:01.833] [8016 ] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn stands motionless, body bowed slightly by the weight of her own obedience, the rough rope at her throat a quiet anchor.* The leash suits me, master.
+[15:50:02.072] [20680] [I] PunishDecision: 29000D95 Coralyn -> none (p=-1.00)
+[15:50:10.036] [8016 ] [I] AnimEvent 29000D95 MotionDrivenIdle -> -
+[15:50:21.049] [40592] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): *Coralyn keeps her gaze lowered, the rough rope of the leash reminding her of her place.* If it pleases you, master.
+[15:50:21.209] [7004 ] [I] PunishDecision: 29000D95 Coralyn -> none (p=-1.00)
+[15:50:42.083] [43828] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[15:50:42.173] [32456] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -

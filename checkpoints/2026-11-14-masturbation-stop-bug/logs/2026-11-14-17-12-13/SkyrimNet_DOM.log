@@ -1,0 +1,213 @@
+[16:55:50.296] [30768] [I] SkyrimNet_DOM v0-2-0-0
+[16:55:50.296] [30768] [I] SkyrimNet_DOM loading
+[16:55:50.296] [30768] [I] Installed Character::NotifyAnimationGraph hook
+[16:55:50.296] [30768] [I] SkyrimNet_DOM loaded
+[16:56:11.568] [44408] [I] Registered SkyrimNet_DOM_Native Papyrus functions
+[16:56:26.428] [46124] [I] PunishDecision: installed (SkyrimNet PublicAPI v14, 4 event types)
+[16:56:40.339] [30768] [I] PunishDecision: enabled
+[16:56:40.355] [30768] [I] PunishDecision: punishment follow-up enabled
+[16:56:41.088] [30768] [I] PunishDecision: enabled
+[16:56:41.106] [30768] [I] PunishDecision: punishment follow-up enabled
+[16:56:52.522] [2572 ] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): Punishing a proud Coralyn with 2 strokes for being a bad whore
+[16:56:52.649] [12860] [I] PunishDecision: 29000D95 Coralyn -> being a bad whore (p=-1.00)
+[16:56:56.314] [2572 ] [I] AnimEvent 29000D95 MotionDrivenIdle -> -
+[16:56:56.346] [35860] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:56.379] [43696] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:56.412] [12860] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:56.452] [36812] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:58.580] [3536 ] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:58.580] [3536 ] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:58.596] [2572 ] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:58.596] [2572 ] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:58.612] [43696] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:58.612] [43696] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:58.629] [2572 ] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:58.629] [2572 ] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:58.646] [12860] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:58.646] [12860] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:58.662] [3536 ] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:58.662] [3536 ] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:58.678] [43696] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:58.678] [43696] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:58.695] [2572 ] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:58.695] [2572 ] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:58.712] [36812] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:58.713] [36812] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:58.729] [43696] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:58.729] [43696] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:58.746] [12860] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:58.746] [12860] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:58.762] [3536 ] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:58.762] [3536 ] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:58.779] [35860] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:58.779] [35860] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:58.795] [3536 ] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:58.795] [3536 ] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:58.813] [12860] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:58.813] [12860] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:58.829] [35860] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:58.829] [35860] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:58.846] [2572 ] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:58.846] [2572 ] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:58.862] [36812] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:58.862] [36812] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:58.879] [43696] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:58.879] [43696] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:58.895] [36812] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:58.895] [36812] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:58.929] [35860] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:58.929] [35860] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:58.946] [36812] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:58.946] [36812] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:58.980] [2572 ] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:58.980] [2572 ] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:58.996] [2572 ] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:58.996] [2572 ] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:59.029] [12860] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:59.029] [12860] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:59.047] [43696] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:59.047] [43696] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:59.080] [43696] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:59.080] [43696] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:59.096] [43696] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:59.096] [43696] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:59.130] [36812] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:59.130] [36812] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:59.146] [36812] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:59.146] [36812] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:59.179] [3536 ] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:59.180] [3536 ] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:59.196] [36812] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:59.196] [36812] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:59.235] [36812] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:59.235] [36812] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:59.246] [43696] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:59.246] [43696] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:59.279] [12860] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:59.280] [12860] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:59.330] [3536 ] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:59.330] [3536 ] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:59.346] [3536 ] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:59.346] [3536 ] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:59.363] [2572 ] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:59.363] [2572 ] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:59.396] [35860] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:59.396] [35860] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:59.413] [2572 ] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:59.413] [2572 ] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:59.446] [43696] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:59.446] [43696] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:59.463] [36812] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:59.463] [36812] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:59.496] [43696] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:59.496] [43696] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:59.513] [36812] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:59.513] [36812] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:59.571] [3536 ] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:59.571] [3536 ] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:56:59.584] [43696] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:56:59.584] [43696] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:57:01.997] [35860] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:57:01.997] [35860] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:57:02.013] [12860] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:57:02.013] [12860] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:57:02.779] [3536 ] [I] AnimEvent 29000D95 IdleForceDefaultState -> -
+[16:57:03.662] [3536 ] [I] AnimEvent 29000D95 IdleForceDefaultState -> -
+[16:57:06.462] [36812] [I] AnimEvent 29000D95 IdleForceDefaultState -> -
+[16:57:06.846] [2572 ] [I] AnimEvent 29000D95 B_B_FMast1_A1_S1 -> -
+[16:57:54.452] [12860] [I] AnimEvent 29000D95 B_B_FMast1_A1_S2 -> -
+[16:58:33.517] [43696] [I] PunishDecision: enabled
+[16:58:33.534] [35860] [I] PunishDecision: punishment follow-up enabled
+[16:58:34.384] [2572 ] [I] PunishDecision: enabled
+[16:58:34.401] [2572 ] [I] PunishDecision: punishment follow-up enabled
+[16:58:39.793] [35860] [I] AnimEvent 29000D95 TurnRight -> -
+[16:58:39.807] [3536 ] [I] AnimEvent 29000D95 moveStart -> -
+[16:58:41.690] [36812] [I] AnimEvent 29000D95 CyclicFreeze -> -
+[16:58:41.690] [36812] [I] AnimEvent 29000D95 moveStop -> -
+[16:58:45.154] [35860] [I] AnimEvent 29000D95 TurnLeft -> -
+[16:58:45.171] [36812] [I] AnimEvent 29000D95 moveStart -> -
+[16:58:45.722] [2572 ] [I] AnimEvent 29000D95 CyclicFreeze -> -
+[16:58:45.722] [2572 ] [I] AnimEvent 29000D95 moveStop -> -
+[16:58:45.858] [36812] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): Punishing a proud Coralyn with 2 strokes for being a bad whore
+[16:58:45.858] [36812] [W] PunishDecision: 29000D95 failed: {"error":"ai_disabled","message":"Global AI disabled"}
+[16:58:46.009] [35860] [I] AnimEvent 29000D95 turnStop -> -
+[16:58:47.189] [2572 ] [I] AnimEvent 29000D95 TurnLeft -> -
+[16:58:47.207] [2572 ] [I] AnimEvent 29000D95 moveStart -> -
+[16:58:47.690] [43696] [I] AnimEvent 29000D95 CyclicFreeze -> -
+[16:58:47.690] [43696] [I] AnimEvent 29000D95 moveStop -> -
+[16:58:48.874] [36812] [I] AnimEvent 29000D95 TurnLeft -> -
+[16:58:48.891] [36812] [I] AnimEvent 29000D95 moveStart -> -
+[16:58:49.023] [43696] [I] AnimEvent 29000D95 turnStop -> -
+[16:58:52.673] [36812] [I] AnimEvent 29000D95 CyclicFreeze -> -
+[16:58:52.673] [36812] [I] AnimEvent 29000D95 moveStop -> -
+[16:58:54.540] [43696] [I] AnimEvent 29000D95 TurnLeft -> -
+[16:58:54.557] [12860] [I] AnimEvent 29000D95 moveStart -> -
+[16:58:54.708] [12860] [I] AnimEvent 29000D95 turnStop -> -
+[16:58:56.256] [12860] [I] AnimEvent 29000D95 CyclicFreeze -> -
+[16:58:56.256] [12860] [I] AnimEvent 29000D95 moveStop -> -
+[16:59:08.426] [2572 ] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): Confusing a proud Coralyn with her kink of being collared
+[16:59:08.426] [2572 ] [W] PunishDecision: 29000D95 failed: {"error":"ai_disabled","message":"Global AI disabled"}
+[16:59:08.474] [43696] [I] AnimEvent 29000D95 TurnLeft -> -
+[16:59:08.591] [43696] [I] AnimEvent 29000D95 moveStart -> -
+[16:59:08.725] [2572 ] [I] AnimEvent 29000D95 turnStop -> -
+[16:59:09.692] [3536 ] [I] AnimEvent 29000D95 SprintStart -> -
+[16:59:10.075] [36812] [I] AnimEvent 29000D95 SprintStop -> -
+[16:59:11.374] [2572 ] [I] AnimEvent 29000D95 SprintStart -> -
+[16:59:15.740] [36812] [I] AnimEvent 29000D95 SprintStop -> -
+[16:59:16.474] [36812] [I] AnimEvent 29000D95 SprintStart -> -
+[16:59:17.607] [3536 ] [I] AnimEvent 29000D95 SprintStop -> -
+[16:59:17.624] [35860] [I] AnimEvent 29000D95 SprintStart -> -
+[16:59:19.141] [12860] [I] AnimEvent 29000D95 SprintStop -> -
+[16:59:19.757] [12860] [I] AnimEvent 29000D95 SprintStart -> -
+[16:59:22.190] [35860] [I] AnimEvent 29000D95 SprintStop -> -
+[16:59:28.017] [3536 ] [I] AnimEvent 29000D95 moveStop -> -
+[16:59:28.092] [3536 ] [I] AnimEvent 29000D95 NPC_TurnLeft90 -> -
+[16:59:30.040] [43696] [I] AnimEvent 29000D95 IdleHHRight -> -
+[16:59:32.273] [3536 ] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:59:32.273] [3536 ] [I] AnimEvent 29000D95 moveStart -> -
+[16:59:32.273] [3536 ] [I] AnimEvent 29000D95 CyclicFreeze -> -
+[16:59:32.273] [3536 ] [I] AnimEvent 29000D95 TurnRight -> -
+[16:59:32.290] [2572 ] [I] AnimEvent 29000D95 CyclicCrossBlend -> -
+[16:59:41.107] [35860] [I] AnimEvent 29000D95 CyclicFreeze -> -
+[16:59:41.107] [35860] [I] AnimEvent 29000D95 moveStop -> -
+[16:59:44.508] [12860] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): This is so embarrassing! I am... I am... Oh shit I am getting wet!
+[16:59:44.508] [12860] [I] AnimEvent 29000D95 IdleHDRight -> -
+[16:59:44.508] [12860] [W] PunishDecision: 29000D95 failed: {"error":"ai_disabled","message":"Global AI disabled"}
+[16:59:45.432] [43696] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:59:45.464] [3536 ] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:59:45.479] [35860] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:59:45.514] [2572 ] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:59:45.514] [2572 ] [I] AnimEvent 29000D95 MotionDrivenIdle -> -
+[16:59:48.244] [2572 ] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:59:48.277] [43696] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:59:50.694] [3536 ] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:59:50.728] [35860] [I] AnimEvent 29000D95 StartIdleAnimationDriven -> -
+[16:59:51.962] [36812] [I] AnimEvent 29000D95 IdleStopInstant -> -
+[16:59:51.962] [36812] [I] AnimEvent 29000D95 moveStart -> -
+[16:59:51.962] [36812] [I] AnimEvent 29000D95 TurnRight -> -
+[16:59:52.063] [36812] [I] AnimEvent 29000D95 turnStop -> -
+[16:59:52.794] [36812] [I] AnimEvent 29000D95 SprintStart -> -
+[16:59:53.145] [35860] [I] AnimEvent 29000D95 SprintStop -> -
+[16:59:53.178] [43696] [I] AnimEvent 29000D95 SprintStart -> -
+[16:59:53.278] [12860] [I] AnimEvent 29000D95 SprintStop -> -
+[16:59:55.344] [43696] [I] AnimEvent 29000D95 SprintStart -> -
+[17:00:01.743] [2572 ] [I] AnimEvent 29000D95 SprintStop -> -
+[17:00:02.310] [43696] [I] AnimEvent 29000D95 SprintStart -> -
+[17:00:02.860] [35860] [I] AnimEvent 29000D95 SprintStop -> -
+[17:00:03.894] [35860] [I] AnimEvent 29000D95 SprintStart -> -
+[17:00:05.594] [36812] [I] AnimEvent 29000D95 SprintStop -> -
+[17:00:08.829] [2572 ] [I] AnimEvent 29000D95 SprintStart -> -
+[17:00:10.496] [43696] [I] AnimEvent 29000D95 SprintStop -> -
+[17:00:12.063] [2572 ] [I] AnimEvent 29000D95 CyclicFreeze -> -
+[17:00:12.063] [2572 ] [I] AnimEvent 29000D95 moveStop -> -
+[17:00:28.479] [43696] [I] AnimEvent 29000D95 IdleHDRightAngry -> -
+[17:00:39.465] [36812] [I] AnimEvent 29000D95 IdleForceDefaultState -> -
+[17:00:40.315] [43696] [I] AnimEvent 29000D95 IdleForceDefaultState -> -
+[17:04:04.343] [30768] [I] AnimEvent 29000D95 IdleForceDefaultState -> -
+[17:04:06.775] [30768] [I] AnimEvent 29000D95 DOMZazhornyFemale01 -> -
+[17:04:07.975] [30768] [I] AnimEvent 29000D95 IdleHandsBehindBack -> Salute
+[17:04:07.975] [30768] [I] Gesture Salute on 29000D95 Coralyn
+[17:04:12.101] [12860] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): Bob stops sexual activities. Coralyn finish sexual activities. Coralyn failed to orgasm.
+[17:04:12.102] [12860] [W] PunishDecision: 29000D95 failed: {"error":"ai_disabled","message":"Global AI disabled"}
+[17:04:13.153] [2572 ] [I] PunishDecision: ask 29000D95 Coralyn (superior Bob): Coralyn's brain melts, as she is submerged by orgasm Coralyn is orgasming. .
+[17:04:13.153] [2572 ] [W] PunishDecision: 29000D95 failed: {"error":"ai_disabled","message":"Global AI disabled"}

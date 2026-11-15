@@ -1,0 +1,8 @@
+1689631	2026-11-14 17:10:06.693517300 -0800	/c/Users/bhuff/OneDrive/Documents/my games/Skyrim Special Edition/SKSE/SkyrimNet.log
+15401	2026-11-14 17:04:13.152401200 -0800	/c/Users/bhuff/OneDrive/Documents/my games/Skyrim Special Edition/SKSE/SkyrimNet_DOM.log
+218059	2026-11-14 17:10:06.674887800 -0800	/c/Users/bhuff/OneDrive/Documents/my games/Skyrim Special Edition/SKSE/SkyrimNet_SexLab.log
+1335361	2026-11-14 17:10:06.175995300 -0800	/c/Users/bhuff/OneDrive/Documents/my games/Skyrim Special Edition/Logs/Script/Papyrus.0.log
+1464018	2026-11-14 16:28:13.258541600 -0800	/c/Users/bhuff/OneDrive/Documents/my games/Skyrim Special Edition/SKSE/SkyrimNet.2026-11-15_00-26-04.log
+147651	2026-11-14 16:28:12.973754000 -0800	/c/Users/bhuff/OneDrive/Documents/my games/Skyrim Special Edition/Logs/Script/Papyrus.1.log
+NOTE: SkyrimNet.log / SkyrimNet_DOM.log / SkyrimNet_SexLab.log / Papyrus.0.log are from the NEXT session (game restarted 16:55).
+NOTE: the 16:27 bug session is SkyrimNet.2026-11-15_00-26-04.log (UTC name) + Papyrus.1.log. Its SkyrimNet_DOM.log / SkyrimNet_SexLab.log were overwritten (not recoverable).

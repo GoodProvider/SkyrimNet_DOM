@@ -257,3 +257,7 @@ In `DOM_Mind.psc`, `IsInLove()` is true in the `inlove`, `depressed`, `insecure`
 - Mood: `mind.mood = "<state>"` does nothing while `canChangeMood` is false (just captured), while the mood is busy or while passed out. Use state codes (`inlove`, `loyal`, …); `DOM_API.SetDOMMood` checks display names and rejects most codes. `terrified` has no State block.
 - Love / loyal stats run 0–200, combat training 0–127, everything else in training 0–100.
 - Order setters (`should_be_naked`, …) have side effects (moving clothes) and do nothing for the player, so a debug form must send only the changed values.
+
+## parameterMapping must cover defaulted Papyrus params too (2026-11-14)
+
+SkyrimNet maps `parameterMapping` entries to the callback's parameters one-to-one and ignores Papyrus defaults. When `StopScene_Masturbate` / `StartScene_masturbate` gained `Bool rollObedience=false`, the four masturbate action YAMLs kept 4 entries, and every LLM call failed at dispatch: `ActionLibrary.cpp:689 PapyrusQuestAction: Parameter mapping count (4) doesn't match function parameter count (5)`. The file still loads and registers; the error only shows when the action fires. When adding a parameter to a Papyrus action function, grep `executionFunctionName: <fn>` and add a `static` entry to every YAML that calls it (LLM actions pass `rollObedience: false`).

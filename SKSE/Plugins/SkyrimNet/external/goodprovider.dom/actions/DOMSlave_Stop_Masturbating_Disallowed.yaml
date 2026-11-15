@@ -17,3 +17,6 @@ parameterMapping:
   - type: static 
     name: allowed
     value: false
+  - type: static
+    name: rollObedience
+    value: false
