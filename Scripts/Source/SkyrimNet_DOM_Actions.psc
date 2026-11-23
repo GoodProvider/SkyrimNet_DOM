@@ -42,6 +42,20 @@ Function RegisterObeyCommand(Actor speaker, Actor superior, String action_desc)
     SkyrimNetApi.RegisterShortLivedEvent("obey_command", "Obey Command", msg, "", ttl, superior, speaker)
 EndFunction
 
+; The LLM picked this action itself: word it as the slave's choice, never "{superior} orders {slave}".
+; selfDesc is third person ("strikes a cute pose"); empty falls back to "chooses to {actionDesc}".
+Function RegisterSelfAction(Actor slave, Actor superior, String selfDesc, String actionDesc)
+    String msg = GetDisplayname(slave)+" "+selfDesc+"."
+    if selfDesc == ""
+        msg = GetDisplayname(slave)+" chooses to "+actionDesc+"."
+    endif
+    int ttl = 100000
+    if dom_main
+        ttl = dom_main.short_lived_ttl
+    endif
+    SkyrimNetApi.RegisterShortLivedEvent("obey_command", "Obey Command", msg, "", ttl, superior, slave)
+EndFunction
+
 Bool Function IsRunningAway(Actor slave)
     if !dom_main
         Setup()
@@ -52,7 +66,7 @@ Bool Function IsRunningAway(Actor slave)
     return false
 EndFunction
 
-Int Function GateSlave(Actor superior, Actor slave, String kind, String actionDesc, Bool rollObedience=false)
+Int Function GateSlave(Actor superior, Actor slave, String kind, String actionDesc, Bool rollObedience=false, String selfDesc="")
     ; LLM actions queue for seconds, so the slave can bolt after agreeing. A scene would override the escape.
     if (kind == "sex" || kind == "masturbate") && IsRunningAway(slave)
         Trace("GateSlave", GetDisplayname(slave)+" is running away, ignoring kind="+kind)
@@ -60,7 +74,7 @@ Int Function GateSlave(Actor superior, Actor slave, String kind, String actionDe
     endif
     ; LLM chose the action: no WillObey roll. Player menu clicks pass rollObedience=true.
     ; Only menu clicks narrate the order: see TryOrder's narrate.
-    Int gate =SkyrimNet_DOM_Obedience.TryOrder(superior, slave, kind, actionDesc, rollObedience, rollObedience)
+    Int gate =SkyrimNet_DOM_Obedience.TryOrder(superior, slave, kind, actionDesc, rollObedience, rollObedience, selfDesc)
     ; Here, not in TryOrder: Menu's shower passes false but relies on DOM's own roll.
     if !rollObedience && gate != 0
         SkyrimNet_DOM_Obedience.PassDomRoll(slave)
@@ -192,9 +206,34 @@ Function StartScene_Consensual_Two(String intent, Actor speaker, Actor Superior,
         return
     endif
     if gate < 0
-        RegisterObeyCommand(speaker, superior, sexDesc)
+        RegisterSelfAction(speaker, superior, "", sexDesc)
     endif
     actions.StartScene_Consensual_Two(intent, speaker, target, style=style, method=method, direction=direction, setting_name=setting_name) 
+EndFunction
+
+; Slave cleans or prepares target's cock/pussy by mouth. Gates the order, then SexLab's CleanScene does the rest.
+Function CleanScene(Actor speaker, Actor superior, Actor target, String part, String style="")
+    if !target || target == speaker
+        target = superior
+    endif
+    if !speaker || !target
+        Trace("CleanScene", "speaker or target is None, aborting")
+        return
+    endif
+    if actions == None
+        Trace("CleanScene", "actions is None, aborting")
+        return
+    endif
+    String desc = "clean "+GetDisplayname(target)+"'s "+part
+    Trace("CleanScene", "speaker:"+GetDisplayname(speaker)+" target:"+GetDisplayname(target)+" part:"+part+" style:"+style)
+    Int gate = GateSlave(superior, speaker, "sex", desc)
+    if gate == 0
+        return
+    endif
+    if gate < 0
+        RegisterSelfAction(speaker, superior, "", desc)
+    endif
+    actions.CleanScene(speaker, target, part, style)
 EndFunction
 
 ; style omitted from quest signature (ExecuteQuestFunction max 8 args); always pass "" to SexLab
@@ -252,7 +291,7 @@ Function StartScene_Consensual_Three(String intent, Actor speaker, Actor Superio
         return
     endif
     if gate < 0
-        RegisterObeyCommand(speaker, superior, sexDesc)
+        RegisterSelfAction(speaker, superior, "", sexDesc)
     endif
     actions.StartScene_Consensual_Three(intent, speaker, target, style="", method=method, direction=direction, setting_name=setting_name, participate=participate) 
 EndFunction
@@ -492,7 +531,7 @@ Function UndressDress_Execute(Actor speaker, Actor superior)
         return
     endif
     if gate < 0
-        RegisterObeyCommand(speaker, superior, "undress")
+        RegisterSelfAction(speaker, superior, "", "undress")
     endif
     if !slave.mind
         Trace("UndressDress_Execute", GetDisplayname(speaker)+" mind is None, aborting")
@@ -517,7 +556,7 @@ Function Dress_Execute(Actor speaker, Actor superior)
         return
     endif
     if gate < 0
-        RegisterObeyCommand(speaker, superior, "dress")
+        RegisterSelfAction(speaker, superior, "", "dress")
     endif
     slave.UnsetShouldBeNaked(superior)
 EndFunction
@@ -555,7 +594,7 @@ Function Wash_Execute(Actor speaker, Actor superior, String who="yourself")
         return
     endif
     if gate < 0
-        RegisterObeyCommand(speaker, superior, desc)
+        RegisterSelfAction(speaker, superior, "", desc)
     endif
 
     if washMaster
@@ -628,18 +667,18 @@ Function Praise_Tell_Execute(Actor speaker, Actor superior)
 EndFunction
 
 ; YAML wrapper: gate then DOM_Keys. op=entertain|action|follow|stand|display
-Function DOMOrder_Execute(Actor akTarget, String kind, String actionDesc, String op, String arg, String arg2="")
+Function DOMOrder_Execute(Actor akTarget, String kind, String actionDesc, String op, String arg, String arg2="", String selfDesc="")
     if !akTarget
         Trace("DOMOrder_Execute", "akTarget is None")
         return
     endif
     Actor superior = Game.GetPlayer()
-    Int gate = GateSlave(superior, akTarget, kind, actionDesc)
+    Int gate = GateSlave(superior, akTarget, kind, actionDesc, false, selfDesc)
     if gate == 0
         return
     endif
     if gate < 0
-        RegisterObeyCommand(akTarget, superior, actionDesc)
+        RegisterSelfAction(akTarget, superior, selfDesc, actionDesc)
     endif
     DOM_Keys keys = GetKeys()
     if !keys

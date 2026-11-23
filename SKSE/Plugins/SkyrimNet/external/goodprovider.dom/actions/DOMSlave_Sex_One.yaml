@@ -23,6 +23,11 @@ parameterMapping:
     value: false
 eligibilityRules:
   - conditions:
+      - decoratorName: dom_slave_just_reacted
+        arguments:
+          - currentActor
+        comparisonOperator: "<"
+        expectedValue: 1
       - decoratorName: is_in_faction
         arguments:
           - currentActor

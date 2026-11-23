@@ -2,6 +2,20 @@ https://github.com/GoodProvider/SkyrimNet_DOM/releases/tag/0.3.0
 
 Requires SkyrimNet 0.25.0+ (Beta 25), SkyrimNet_SexLab 0.37.2+ and Magelight UI 0.30.1+. Torture and heal features need Injury Engine.
 
+## Unreleased
+### DOM wheel (hotkey)
+- New: press **Shift + \\** (the `|` key) to open a DOM wheel on the actor in your crosshair, or on all your slaves when nothing is there. It has every slave option from Diary of Mine, the DOM overlay and SkyrimNet_SexLab, and works without opening the SkyrimNet_SexLab overlay. The game pauses while it is open. Needs Magelight UI
+- Each option shows its current state in its label, like "Respectful: ON" or "Posing: dance"
+- Each pick tells the AI what happened in one line, with the slave's outcome: "Bob orders Mary to kneel. Mary obeys." An order to all slaves is one line too: "Bob orders his slaves to kneel. Mary and Sue obey."
+- Right after a wheel or menu order, the AI no longer makes the slave repeat the same action
+- Sex, rape, affection and punishment scenes go through SkyrimNet_SexLab's intent, like its scene menu. Scenes with more than 2 actors, devious bondage and the DOM Info view open the SkyrimNet_SexLab overlay instead
+- Settings (dashboard, Wheel): turn it off, change the key, or drop the Shift. Keyboard and mouse come first; gamepad and VR are built in but untested
+- Needs the next SkyrimNet_SexLab release, which ignores its own \\ key while Shift is held
+### Clean and prepare
+- Slaves now understand "prepare my cock" and "prepare her pussy": they clean or prepare it with their mouth (a short oral scene) instead of starting a normal sex scene. They obey the order like any other sex order. Needs the next SkyrimNet_SexLab release (the one with Clean or prepare)
+### Narration
+- When a slave chooses an action on their own (pose, kneel, dance, ...), it no longer says "Player orders {slave} to ...". It now says what the slave did, like "Elyzanna strikes a cute pose." Menu orders still say "orders"
+
 ## 0.3.0
 ### Obedience
 - The AI now knows how obedient a slave is, from trained to defiant, and how each mood feels

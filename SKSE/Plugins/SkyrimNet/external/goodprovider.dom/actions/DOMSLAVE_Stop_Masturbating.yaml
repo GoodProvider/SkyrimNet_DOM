@@ -3,6 +3,11 @@ name: DOMSLAVE_Stop_Masturbating
 description: 'PARAMS: {"intent":"Speakers intent with whom (if any), why, and how in third person"} - stop masturbating'
 eligibilityRules:
   - conditions:
+      - decoratorName: dom_slave_just_reacted
+        arguments:
+          - currentActor
+        comparisonOperator: "<"
+        expectedValue: 1
       - decoratorName: is_in_faction
         arguments:
           - currentActor

@@ -37,6 +37,8 @@
             <Import>@ModsFolder\SkyUI\scripts\Source</Import>
         <Import>@ModsFolder\SkyrimNet_UDNG\Scripts\Source</Import>
         <Import>@ModsFolder\powerofthree's Papyrus Extender\Source\Scripts</Import>
+        <!-- Magelight UI (DOM hotkey wheel, SkyrimNet_DOM_Menu / SkyrimNet_DOM_Wheel) -->
+        <Import>@ModsFolder\Magelight UI\Source\Scripts</Import>
 
         <!-- 
         <Import>@ModsFolder\SkyrimNet_DDUDNG\Headers</Import>

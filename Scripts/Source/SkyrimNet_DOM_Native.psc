@@ -12,6 +12,9 @@ Int Function KindTraining(String kind) Global Native
 
 Function ArmSkip(Actor slave, Int ms) Global Native
 Bool Function ShouldSkipEventNarration(Actor slave) Global Native
+; Echo window after a hotkey/overlay order DN (decorator dom_slave_just_reacted reads it; DOM YAML actions check it).
+Function ArmReacted(Actor slave, Int ms) Global Native
+Bool Function JustReacted(Actor slave) Global Native
 
 String Function MakeRefuseNarration(String superiorName, String slaveName, String actionDesc) Global Native
 String Function MakeObeyNarration(String superiorName, String slaveName, String actionDesc) Global Native

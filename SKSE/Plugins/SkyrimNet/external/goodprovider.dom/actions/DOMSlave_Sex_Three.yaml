@@ -32,6 +32,11 @@ parameterMapping:
     description: Actor who participates in the scene
 eligibilityRules:
   - conditions:
+      - decoratorName: dom_slave_just_reacted
+        arguments:
+          - currentActor
+        comparisonOperator: "<"
+        expectedValue: 1
       - decoratorName: get_faction_rank
         arguments:
           - currentActor

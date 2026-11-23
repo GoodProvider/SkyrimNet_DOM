@@ -4,6 +4,11 @@ description: 'Use when {{ npc.name }} is being [type] by {{ player.name }} or su
 enabled: true
 eligibilityRules:
   - conditions:
+      - decoratorName: dom_slave_just_reacted
+        arguments:
+          - currentActor
+        comparisonOperator: "<"
+        expectedValue: 1
       - decoratorName: get_faction_rank
         arguments:
           - currentActor

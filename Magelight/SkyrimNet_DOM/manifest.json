@@ -1,0 +1,16 @@
+{
+  "modId": "SkyrimNet_DOM",
+  "name": "SkyrimNet DOM",
+  "version": "0.4.0",
+  "minHost": "1.6.0",
+  "views": {
+    "wheel": {
+      "path": "views/wheel/index.html",
+      "layer": "popup",
+      "fullscreen": true,
+      "hibernateMs": 120000,
+      "gamepad": true,
+      "vr": { "mode": "head", "distance": 1.4, "width": 1.6 }
+    }
+  }
+}

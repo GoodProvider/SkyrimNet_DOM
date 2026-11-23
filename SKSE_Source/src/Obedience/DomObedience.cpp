@@ -11,6 +11,8 @@ namespace SkyrimNetDOM::Obedience {
 
         std::mutex g_mutex;
         std::unordered_map<RE::FormID, std::uint64_t> g_skipUntil;
+        // Read from SkyrimNet's threads (decorator), written from Papyrus: same mutex.
+        std::unordered_map<RE::FormID, std::uint64_t> g_reactedUntil;
 
         [[nodiscard]] std::uint64_t NowMs() {
             return static_cast<std::uint64_t>(
@@ -148,6 +150,31 @@ namespace SkyrimNetDOM::Obedience {
         return true;
     }
 
+    void ArmReacted(RE::Actor* a_slave, std::uint32_t a_ms) {
+        if (!a_slave) {
+            return;
+        }
+        std::lock_guard lock{g_mutex};
+        g_reactedUntil[a_slave->GetFormID()] = NowMs() + (a_ms > 0 ? a_ms : 15000u);
+    }
+
+    bool JustReacted(RE::Actor* a_slave) {
+        if (!a_slave) {
+            return false;
+        }
+        const auto now = NowMs();
+        std::lock_guard lock{g_mutex};
+        const auto it = g_reactedUntil.find(a_slave->GetFormID());
+        if (it == g_reactedUntil.end()) {
+            return false;
+        }
+        if (now >= it->second) {
+            g_reactedUntil.erase(it);
+            return false;
+        }
+        return true;
+    }
+
     std::string MakeRefuse(std::string_view a_superior, std::string_view a_slave, std::string_view a_action) {
         const std::string superior = Display(a_superior);
         const std::string slave = Display(a_slave);
@@ -171,5 +198,6 @@ namespace SkyrimNetDOM::Obedience {
     void ClearSkipTable() {
         std::lock_guard lock{g_mutex};
         g_skipUntil.clear();
+        g_reactedUntil.clear();
     }
 }

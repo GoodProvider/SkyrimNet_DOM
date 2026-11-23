@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DOM wheel</title>
+<!--
+  SkyrimNet_DOM hotkey wheel (Magelight UI view "wheel"). Design: checkpoints/2026-11-19-wheel/wheels.md.
+  Papyrus (SkyrimNet_DOM_Menu / SkyrimNet_DOM_Wheel) calls window.domWheelOpen(json) and window.domWheelList(json);
+  the page answers through window.domWheelPick("close" | "list|id|arg" | "run|op|args..." | "rung|op|args...").
+  Empty fields are sent as "~" (Papyrus StringUtil.Split drops empty tokens).
+  Slot index: 0 = T, 1-7 = L1-L7, 8-14 = R1-R7, 15 = B. Positions and font size follow the SkyrimNet F12 ring.
+-->
+<style>
+  :root {
+    --panel: rgba(18, 14, 12, 0.86);
+    --panel-hover: rgba(70, 40, 28, 0.94);
+    --edge: rgba(200, 160, 110, 0.55);
+    --edge-hot: rgba(240, 200, 140, 0.95);
+    --text: #efe6d8;
+    --dim: #8f8578;
+    --accent: #e7b46a;
+    --hub: rgba(30, 20, 16, 0.92);
+  }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: transparent; color: var(--text);
+    font-family: "Segoe UI", Arial, sans-serif;
+    user-select: none;
+  }
+  #veil { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); }
+  #title {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    top: calc(50vh - 44.6vh); height: 4.4vh; line-height: 4.4vh;
+    padding: 0 3vh; font-size: 2.8vh; letter-spacing: 0.06em;
+    color: var(--accent); background: var(--panel); border: 0.18vh solid var(--edge); border-radius: 1vh;
+    white-space: nowrap;
+  }
+  .slot {
+    position: fixed; height: 6.2vh; width: 36vh; box-sizing: border-box;
+    display: flex; align-items: center; justify-content: center;
+    padding: 0 1.4vh; font-size: 2.4vh; line-height: 6.2vh;
+    background: var(--panel); border: 0.18vh solid var(--edge); border-radius: 0.9vh;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+  }
+  .slot span { overflow: hidden; text-overflow: ellipsis; }
+  .slot.hot { background: var(--panel-hover); border-color: var(--edge-hot); }
+  .slot.off { color: var(--dim); cursor: default; }
+  .slot.sel { color: var(--accent); }
+  .slot.on { border-color: var(--accent); }
+  #hub {
+    position: fixed; left: 50%; top: 50%; width: 15vh; height: 15vh; margin: -7.5vh 0 0 -7.5vh;
+    border-radius: 50%; background: var(--hub); border: 0.25vh solid var(--edge);
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    font-size: 2.3vh; cursor: pointer; box-sizing: border-box; padding: 1vh;
+  }
+  #hub.hot { border-color: var(--edge-hot); background: var(--panel-hover); }
+  #hub.start { color: var(--accent); font-weight: 600; }
+  #crumb {
+    position: fixed; left: 50%; top: calc(50% + 9vh); transform: translateX(-50%);
+    font-size: 1.8vh; color: var(--dim); white-space: nowrap;
+  }
+  #wrap.hidden { display: none; }
+</style>
+</head>
+<body>
+<div id="wrap" class="hidden">
+  <div id="veil"></div>
+  <div id="title"></div>
+  <div id="slots"></div>
+  <div id="hub"></div>
+  <div id="crumb"></div>
+</div>
+<script>
+(function () {
+  'use strict';
+
+  // ---------- geometry (wheels.md section 2, vh from the hub) ----------
+  const ROW_Y = [-26.3, -17.5, -8.7, 0, 8.9, 17.8, 26.6];
+  const INNER = [11.9, 16.4, 20.8, 25.0, 20.8, 16.4, 12.0];
+  const W = 36, H = 6.2;
+  const NAMES = ['T', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'B'];
+  // slot centre in vh relative to the hub, for keyboard / gamepad navigation
+  function slotCentre(i) {
+    if (i === 0) return { x: 0, y: -34.8 };
+    if (i === 15) return { x: 0, y: 35.2 };
+    if (i <= 7) { const r = i - 1; return { x: -(INNER[r] + W / 2), y: ROW_Y[r] }; }
+    const r = i - 8; return { x: INNER[r] + W / 2, y: ROW_Y[r] };
+  }
+  function slotStyle(i) {
+    let left, top;
+    if (i === 0 || i === 15) {
+      const y = i === 0 ? -34.8 : 35.2;
+      left = 'calc(50vw - ' + (W / 2) + 'vh)';
+      top = 'calc(50vh + ' + (y - H / 2) + 'vh)';
+    } else if (i <= 7) {
+      const r = i - 1;
+      left = 'calc(50vw - ' + (INNER[r] + W) + 'vh)';
+      top = 'calc(50vh + ' + (ROW_Y[r] - H / 2) + 'vh)';
+    } else {
+      const r = i - 8;
+      left = 'calc(50vw + ' + INNER[r] + 'vh)';
+      top = 'calc(50vh + ' + (ROW_Y[r] - H / 2) + 'vh)';
+    }
+    return 'left:' + left + ';top:' + top + ';';
+  }
+
+  // ---------- host bridge ----------
+  function send(payload) {
+    try {
+      if (window.magelight && typeof window.magelight.send === 'function' && typeof window.domWheelPick !== 'function') {
+        window.magelight.send('domWheelPick', payload);
+      } else if (typeof window.domWheelPick === 'function') {
+        window.domWheelPick(payload);
+      }
+    } catch (e) { /* host gone */ }
+  }
+  function enc(parts) { return parts.map(p => (p === undefined || p === null || p === '') ? '~' : String(p).replace(/\|/g, '/')).join('|'); }
+  function captureEscape() {
+    try { if (window.magelight && window.magelight.send) window.magelight.send('__escapecapture', '1'); } catch (e) {}
+  }
+
+  // ---------- state ----------
+  let ctx = null;          // open payload: kind, title, vk, player, target, dd, state
+  let stack = [];          // [{id, args, g}]
+  let hot = -1;            // keyboard / gamepad focus: 0..15 slots, 16 = hub
+  const lists = {};        // listId|arg -> items
+  let current = null;      // rendered ring {slots[16], hub}
+
+  const S = () => (ctx && ctx.state) || {};
+  const TN = () => (ctx && ctx.target ? ctx.target.name : 'them');
+  const onoff = v => v ? 'ON' : 'OFF';
+  const top = () => stack[stack.length - 1];
+  const inGroup = () => { const t = top(); return !!(t && t.g); };
+
+  // ---------- slot builders ----------
+  function sub(label, id, args, extra) { return Object.assign({ label: label + ' »', ring: id, args: args || {} }, extra || {}); }
+  function act(label, ...parts) { return { label: label, run: parts }; }
+  function off(label) { return { label: label, off: true }; }
+  function fn(label, f, extra) { return Object.assign({ label: label, fn: f }, extra || {}); }
+  function slots(map) {
+    const out = new Array(16).fill(null);
+    Object.keys(map).forEach(k => { const i = NAMES.indexOf(k); if (i >= 0 && map[k]) out[i] = map[k]; });
+    return out;
+  }
+  const CUFFS = [['Cuffs back', 0], ['Cuffs front', 1], ['Cuffs crossed', 2], ['Cuffs boxtied', 3]];
+
+  // ---------- rings ----------
+  const RINGS = {
+    // ===== roots =====
+    root: () => {
+      const k = ctx.kind;
+      if (k === 'slave' || k === 'trainer') return RINGS.r_slave();
+      if (k === 'slaver') return RINGS.r_slaver();
+      if (k === 'npc') return RINGS.r_npc();
+      if (k === 'sack') return RINGS.r_sack();
+      return RINGS.g_slaves();
+    },
+    r_slave: () => {
+      const s = S();
+      const trainer = ctx.kind === 'trainer';
+      const following = s.behaviour === 'follow_player';
+      let b;
+      if (s.duty) b = off(s.duty);
+      else if (following) b = sub('Follow: following', 'follow');
+      else b = act('Follow me', 'named', 'follow');
+      return slots({
+        T: sub('All slaves', 'g_slaves', {}, { g: true }),
+        L1: sub('Abuse', 'abuse'),
+        L2: sub('Status', 'status'),
+        L3: trainer ? sub('Management', 'management') : sub('Order', 'order'),
+        L4: sub(s.pose ? 'Posing: ' + s.pose : 'Pose', 'pose'),
+        L5: trainer ? sub('Trainees', 'trainees') : sub(s.restrained ? 'Restrained: ' + s.restrained : 'Restrain', 'restrain'),
+        L6: sub('Clothes', 'clothes'),
+        L7: sub('Sex', 'sex', { preset: 'sex' }),
+        R1: sub('Praise (' + (s.praiseN || 0) + ' reasons)', 'praise'),
+        R2: act('Scold', 'named', 'scold'),
+        R3: sub('Punish (' + (s.punishN || 0) + ' reasons)', 'punish'),
+        R4: sub('Train', 'train'),
+        R5: act('Inventory', 'named', 'inventory'),
+        R6: trainer ? sub('Restrain', 'restrain') : (s.tied ? act('Untie', 'restrain', 'untie') : act('Put in bag', 'named', 'bag')),
+        R7: act('Diary', 'dom', 'diary'),
+        B: b
+      });
+    },
+    r_slaver: () => slots({
+      T: sub('All slaves', 'g_slaves', {}, { g: true }),
+      L1: sub('Speech', 'npc_abuse'),
+      L2: sub('Status', 'npc_status'),
+      L3: sub('Order', 'order'),
+      L4: sub('Management', 'management'),
+      L5: sub('Trainees', 'trainees'),
+      L6: sub('Clothes', 'clothes'),
+      L7: sub('Sex', 'sex', { preset: 'sex' }),
+      R1: sub('Praise', 'praise'),
+      R2: sub('Comfort', 'comfort'),
+      R3: sub('Flatter', 'flatter'),
+      R4: sub('Physical', 'train'),
+      R5: act('Inventory', 'dom', 'inventory'),
+      R6: act('Dismiss slaver', 'dom', 'dismiss'),
+      R7: act('Diary', 'dom', 'diary'),
+      B: S().behaviour === 'follow_player' ? sub('Follow: following', 'follow') : act('Follow me', 'named', 'follow')
+    }),
+    r_npc: () => {
+      const s = S();
+      return slots({
+        T: sub('All slaves', 'g_slaves', {}, { g: true }),
+        L1: sub('Abuse', 'npc_abuse'),
+        L2: sub('Status', 'npc_status'),
+        L3: sub('Services', 'services'),
+        L4: act('Abduction', 'dom', 'abduct'),
+        L5: sub('Restrain', 'restrain'),
+        L6: sub('Clothes', 'clothes'),
+        L7: sub('Sex', 'sex', { preset: 'sex' }),
+        R1: act('Recruit slaver', 'dom', 'recruit'),
+        R2: act('Ransom slave', 'dom', 'ransom'),
+        R3: act('Hug', 'sexlab', 'hug'),
+        R4: sub('Training', 'train'),
+        R5: act('Inventory', 'dom', 'inventory'),
+        R6: act('Feed', 'named', 'feed'),
+        R7: s.walk4 ? act('Walk normal', 'follow', 'walk4', '0') : act('Walk on 4', 'follow', 'walk4', '1')
+      });
+    },
+    r_sack: () => slots({
+      T: act('Open sack', 'sack', 'open'),
+      L4: act('Open and tie up', 'sack', 'tie'),
+      R4: act('Take sack', 'sack', 'take')
+    }),
+
+    // ===== groups (every pick is sent as rung) =====
+    g_slaves: () => slots({
+      T: act('All follow me', 'order', 'Follow', '', 'slavers'),
+      L1: sub('Status', 'g_status', {}, { g: true }),
+      L2: sub('Abuse', 'g_abuse', {}, { g: true }),
+      L3: sub('Training', 'g_training', {}, { g: true }),
+      L4: sub('Pose', 'pose', {}, { g: true }),
+      L5: sub('Restrain', 'restrain', {}, { g: true }),
+      L6: sub('Clothes', 'g_clothes', {}, { g: true }),
+      L7: sub('Upkeeping', 'g_upkeep', {}, { g: true }),
+      R1: act('All stand still', 'named', 'stand'),
+      R2: act('All wait here', 'named', 'wait'),
+      R3: act('All kneel', 'named', 'kneel'),
+      R4: act('All attention', 'named', 'attention'),
+      R5: act('All into bags', 'order', 'InBag', '', 'slaves'),
+      R6: act('All out of bags', 'order', 'OutBag', '', 'bags'),
+      R7: act('Gather bags', 'order', 'GatherBag', '', 'bags'),
+      B: act('All follow if posing', 'order', 'FollowIfPosing', '', 'slavers')
+    }),
+    g_status: () => slots({
+      L1: act('All deny orgasm', 'status', 'noorgasm', '1'),
+      L2: act('All fight for me', 'status', 'fight', '1'),
+      L3: act('All respectful', 'status', 'respectful', '1'),
+      L4: act('All silent', 'status', 'silent', '1'),
+      L5: act('All free orgasm', 'status', 'orgasm', '1'),
+      R1: sub('All task', 'task', {}, { g: true }),
+      R2: act('All maid', 'maidall'),
+      R3: sub('All jail', 'jail', {}, { g: true })
+    }),
+    g_abuse: () => slots({
+      T: act('All praise', 'named', 'praise'),
+      L1: act('All scold', 'named', 'scold'),
+      L2: act('All insult', 'named', 'insult'),
+      L3: act('All threaten', 'named', 'threaten'),
+      L4: act('All comfort', 'group', 'comfort', 'care'),
+      L5: act('All flatter', 'named', 'flatter'),
+      L6: act('All promise freedom', 'order', 'Promise', 'freedom', 'slaves'),
+      R1: act('All display', 'named', 'display'),
+      R2: act('All hands behind head', 'named', 'attention'),
+      R3: act('All kneel', 'named', 'kneel'),
+      R4: act('All stand', 'named', 'stand'),
+      R5: sub('All gag & blindfold', 'g_gagblind', {}, { g: true })
+    }),
+    g_training: () => slots({
+      L1: sub('All clothes', 'g_clothes', {}, { g: true }),
+      L2: act('All attention', 'named', 'attention'),
+      L3: sub('All tie up', 'restrain', {}, { g: true }),
+      L4: sub('All gag / blindfold', 'g_gagblind', {}, { g: true }),
+      R1: act('All masturbate', 'named', 'masturbate'),
+      R2: act('All promise freedom', 'order', 'Promise', 'freedom', 'slaves'),
+      R3: act('All threaten', 'named', 'threaten')
+    }),
+    g_upkeep: () => slots({
+      L1: act('Shower', 'group', 'shower'),
+      L2: act('Look at me', 'group', 'look'),
+      L3: act('Turn around', 'group', 'turn'),
+      L4: act('Come here', 'group', 'come'),
+      R1: act('Drink potion', 'group', 'drink', 'potion'),
+      R2: act('Drink alcohol', 'group', 'drink', 'alcohol'),
+      R3: act('Mark slaves', 'group', 'mark'),
+      R4: act('Brand slaves', 'group', 'brand')
+    }),
+    g_clothes: () => slots({
+      L1: act('Order to strip', 'named', 'strip'),
+      L2: act('Strip entirely', 'named', 'stripall'),
+      L3: act('Always be naked', 'named', 'naked'),
+      L4: act('Wear clothes', 'named', 'clothed'),
+      R1: act('Re-equip inventory', 'named', 'equip'),
+      R2: act('Wear all', 'group', 'wearall'),
+      R3: act('No weapons', 'named', 'noweapons'),
+      R4: act('No armor', 'named', 'noarmor')
+    }),
+    g_gagblind: () => slots({
+      L1: act('All wear gag', 'group', 'gag'),
+      L2: act('All wear blindfold', 'group', 'blindfold'),
+      L3: act('All wear both', 'group', 'gagblind'),
+      R1: act('All remove gag', 'group', 'ungag'),
+      R2: act('All remove blindfold', 'group', 'unblindfold'),
+      R3: act('All remove both', 'group', 'ungagblind')
+    }),
+
+    // ===== single target =====
+    order: () => {
+      const s = S();
+      const b = s.behaviour || '';
+      return slots({
+        T: b === 'follow_player' ? sub('Follow: following', 'follow') : act('Follow me', 'named', 'follow'),
+        L1: b.indexOf('stand') >= 0 ? sub('Standing', 'stand') : act('Stand still', 'named', 'stand'),
+        L2: b.indexOf('wait') >= 0 ? sub('Waiting', 'wait') : act('Wait here', 'named', 'wait'),
+        L3: act('Order to (favor)', 'named', 'favor'),
+        L4: act('Inventory', 'named', 'inventory'),
+        L5: s.tied ? act('Untie', 'restrain', 'untie') : act('Put in bag', 'named', 'bag'),
+        L6: sub('Tie up', 'restrain'),
+        L7: sub('Pose for me', 'pose'),
+        R1: act('Come here', 'named', 'come'),
+        R2: act('Look at me', 'named', 'look'),
+        R3: act('Turn around', 'named', 'turn'),
+        R4: sub('Walking: ' + (s.walk4 ? 'on four' : 'walking'), 'walking'),
+        R5: sub('Follow actor', 'list', { listId: 'slaves', title: 'follow whom', run: id => ['named', 'follow_actor', id] }),
+        R6: sub(s.cuffs ? 'Cuffed: ' + s.cuffs : 'Cuffing', 'cuffs'),
+        R7: sub('Drink this', 'drink'),
+        B: sub('Task', 'task')
+      });
+    },
+    follow: () => {
+      const m = {
+        T: S().behaviour === 'follow_player' ? null : act('Follow me', 'named', 'follow'),
+        R6: sub('Walking: ' + (S().walk4 ? 'on four' : 'walking'), 'walking')
+      };
+      ['Tight', 'Close', 'Near', 'Long', 'Far', 'Very far'].forEach((l, i) => { m['L' + (i + 1)] = act('○ ' + l, 'follow', 'distance', String(i)); });
+      CUFFS.forEach((c, i) => { m['R' + (i + 1)] = act(c[0], 'follow', 'cuff', String(c[1])); });
+      m.R5 = act('Uncuff', 'follow', 'uncuff');
+      return slots(m);
+    },
+    stand: () => {
+      const m = { T: act('Stand still', 'named', 'stand'), R6: sub('Walking', 'walking') };
+      CUFFS.forEach((c, i) => { m['R' + (i + 1)] = act(c[0], 'follow', 'cuff', String(c[1])); });
+      m.R5 = act('Uncuff', 'follow', 'uncuff');
+      return slots(m);
+    },
+    wait: () => {
+      const m = { T: act('Wait here', 'named', 'wait'), R6: sub('Walking', 'walking') };
+      ['Close by', 'Near', 'Around', 'Further', 'Far', 'Very far'].forEach((l, i) => { m['L' + (i + 1)] = act('○ ' + l, 'follow', 'wait_distance', String(i)); });
+      CUFFS.forEach((c, i) => { m['R' + (i + 1)] = act(c[0], 'follow', 'cuff', String(c[1])); });
+      m.R5 = act('Uncuff', 'follow', 'uncuff');
+      return slots(m);
+    },
+    walking: () => {
+      const four = !!S().walk4;
+      return slots({
+        L4: act((four ? '○' : '●') + ' Walking', 'walking', 'walking'),
+        T: act((four ? '●' : '○') + ' Follow on four', 'walking', 'four'),
+        R4: act('○ Hands and knees', 'walking', 'knees')
+      });
+    },
+    cuffs: () => slots({
+      L1: act('Cuffs back', 'follow', 'cuff', '0'),
+      L2: act('Cuffs front', 'follow', 'cuff', '1'),
+      L3: act('Cuffs crossed', 'follow', 'cuff', '2'),
+      L4: act('Cuffs boxtied', 'follow', 'cuff', '3'),
+      L5: act('Yoke', 'follow', 'cuff', '4'),
+      L6: act('Armbinder', 'follow', 'cuff', '5'),
+      L7: act('Uncuff', 'follow', 'uncuff')
+    }),
+    task: () => slots({
+      // DOM's task wheel: index 0 "Sweeping" is clean the mess (maid), work types are 1-6 (DOM_Keys L1659).
+      T: inGroup() ? act('Clean the mess (maid)', 'maidall') : act('Clean the mess (maid)', 'status', 'task', 'maid'),
+      L1: act('Mining', 'status', 'task', 'work:1'),
+      L2: act('Cut wood', 'status', 'task', 'work:2'),
+      L3: act('Cook', 'status', 'task', 'work:3'),
+      L4: act('Forage', 'status', 'task', 'work:4'),
+      R1: act('Harvest', 'status', 'task', 'work:5'),
+      R2: act('Create', 'status', 'task', 'work:6'),
+      B: sub('Go to jail', 'jail', {}, { g: inGroup() })
+    }),
+    jail: () => {
+      // EnterJailTravel modes 1-6 (DOMDoJail: ShowJailMenu index + 1)
+      const j = (l, m) => inGroup() ? act(l, 'jailall', String(m)) : act(l, 'status', 'task', 'jail:' + m);
+      return slots({
+        L1: j('Standstill', 1), L2: j('Wait around', 2), L3: j('Tied up', 3),
+        R1: j('Cuffed back', 4), R2: j('Cuffed front', 5), R3: j('Cuffed crossed', 6)
+      });
+    },
+    abuse: () => {
+      const s = S();
+      return slots({
+        T: sub('Punish (' + (s.punishN || 0) + ' reasons)', 'punish'),
+        L1: sub('Insult', 'insult'),
+        L2: sub('Threaten', 'threaten'),
+        L3: act('Scold', 'named', 'scold'),
+        L4: sub('Upkeeping', 'upkeep'),
+        L5: act(s.marked ? 'Unmark slave' : 'Mark slave', 'named', 'mark'),
+        L6: act(s.branded ? 'Unbrand slave' : 'Brand slave', 'named', 'brand'),
+        L7: s.walk4 ? act('Walk normal', 'follow', 'walk4', '0') : act('Walk on 4', 'follow', 'walk4', '1'),
+        R1: sub('Praise (' + (s.praiseN || 0) + ' reasons)', 'praise'),
+        R2: sub('Comfort', 'comfort'),
+        R3: sub('Flatter', 'flatter'),
+        R4: sub('Promise', 'promise'),
+        R5: act('Hug', 'sexlab', 'hug'),
+        R6: act('Feed', 'named', 'feed'),
+        R7: sub('Drink', 'drink'),
+        B: sub('Bathing', 'bathing')
+      });
+    },
+    insult: () => slots({
+      L1: act('Degrading', 'named', 'insult', 'degrading'), L2: act('Dominating', 'named', 'insult', 'dominating'),
+      L3: act('Useless', 'named', 'insult', 'useless'), R1: act('Demeaning', 'named', 'insult', 'demeaning'),
+      R2: act('Disgrace', 'named', 'insult', 'disgrace'), R3: act('Worthless', 'named', 'insult', 'worthless')
+    }),
+    threaten: () => slots({
+      L1: act('Running away', 'named', 'threaten', 'running away'), L2: act('Being angry', 'named', 'threaten', 'being angry'),
+      L3: act('Being disrespectful', 'named', 'threaten', 'being disrespectful'), L4: act('Crying', 'named', 'threaten', 'crying'),
+      R1: act("Didn't fight", 'named', 'threaten', 'didnt fight'), R2: act("Didn't pose", 'named', 'threaten', 'didnt pose'),
+      R3: act('Refusing to masturbate', 'named', 'threaten', 'refusing to masturbate'), R4: act('Covering self', 'named', 'threaten', 'covering self')
+    }),
+    comfort: () => slots({
+      L1: act('Care', 'named', 'comfort', 'care'), L2: act('Guilt', 'named', 'comfort', 'guilt'),
+      L3: act('Threat', 'named', 'comfort', 'threat'), L4: act('Insult', 'named', 'comfort', 'insult'),
+      R1: sub('Pain', 'comfort_pain'),
+      R2: sub('Sex', 'sex', { preset: 'comfort' }),
+      R3: sub('Rape', 'sex', { preset: 'rape' })
+    }),
+    comfort_pain: () => slots({
+      L1: act('Slap face', 'comfortpain', 'slap face'), L2: act('Slap ass', 'comfortpain', 'slap ass'),
+      R1: act('Twist nipple', 'comfortpain', 'twist nipple'), R2: act('Slap breasts', 'comfortpain', 'slap breasts')
+    }),
+    flatter: () => slots({
+      L1: act('Sexy talk', 'named', 'flatter', 'sexy'), L2: act('Dirty talk', 'named', 'flatter', 'dirty'),
+      R1: act('Friendly talk', 'named', 'flatter', 'praise'), R2: act('Romance', 'named', 'flatter', 'romance')
+    }),
+    promise: () => slots({
+      L1: act('Pain', 'order', 'Promise', 'pain', ''), L2: act('Rapture', 'order', 'Promise', 'rapture', ''),
+      L3: act('Sacrifice', 'order', 'Promise', 'to be sacrificed', ''), R1: act('Money', 'order', 'Promise', 'money', ''),
+      R2: act('Freedom', 'order', 'Promise', 'freedom', ''), R3: act('Be gentle', 'order', 'Promise', 'to be gentle', '')
+    }),
+    upkeep: () => {
+      const s = S();
+      return slots({
+        L1: sub('Bathing', 'bathing'),
+        L2: act('Look at me', 'named', 'look'),
+        L3: act('Turn around', 'named', 'turn'),
+        L4: act('Come here', 'named', 'come'),
+        R1: sub('Follow actor', 'list', { listId: 'slaves', title: 'follow whom', run: id => ['named', 'follow_actor', id] }),
+        R2: sub('Drink this', 'drink'),
+        R3: act(s.marked ? 'Unmark' : 'Mark', 'named', 'mark'),
+        R4: act(s.branded ? 'Unbrand' : 'Brand', 'named', 'brand')
+      });
+    },
+    bathing: () => slots({
+      L4: act('Shower', 'named', 'shower'),
+      T: act('Bathe ' + (ctx.player ? ctx.player.name : 'me'), 'named', 'bath_you'),
+      R4: act('Bathe ' + TN(), 'named', 'bath_me')
+    }),
+    drink: () => slots({
+      L1: act('Skooma', 'named', 'drink', 'narcotic'), L2: act('Alcohol', 'named', 'drink', 'alcohol'),
+      L3: act('Love potion', 'named', 'drink', 'love'), R1: act('Lust potion', 'named', 'drink', 'lust'),
+      R2: act('Lash potion', 'named', 'drink', 'lash'), R3: act('Mind-breaking potion', 'named', 'drink', 'mind')
+    }),
+    train: () => {
+      const s = S();
+      return slots({
+        T: act('Attention (stand)', 'named', 'attention'),
+        L1: sub('Inspect', 'inspect'),
+        L2: sub('Kiss', 'kiss'),
+        L3: sub(s.masturbating ? 'Masturbating' : 'Masturbate', 'masturbate'),
+        L4: sub('Clothes', 'clothes'),
+        L5: act('Orgasm: ' + (s.orgDenied ? 'denied' : 'allowed'), 'status', 'orgasm', s.orgDenied ? '1' : '0'),
+        L6: act('Allow orgasm now', 'dom', 'alloworgasm'),
+        L7: act('Choke', 'dom', 'choke'),
+        R1: sub('Sex', 'sex', { preset: 'sex' }),
+        R2: sub('Rape', 'sex', { preset: 'rape' }),
+        R3: sub('Affection', 'sex', { preset: 'affection' }),
+        R4: sub('Pose', 'pose'),
+        R5: act('Kneel', 'named', 'kneel'),
+        R6: act('Salute', 'named', 'salute'),
+        R7: act('Display', 'named', 'display'),
+        B: act('Set an example', 'dom', 'example')
+      });
+    },
+    inspect: () => slots({
+      L4: act('Front', 'named', 'inspect', 'Front'), T: act('Back', 'named', 'inspect', 'Back'),
+      R4: act('Floor', 'named', 'inspect', 'Floor'), B: act('Display', 'named', 'display')
+    }),
+    kiss: () => slots({
+      L1: act('Short', 'named', 'kiss', 'Short'), L2: act('Loving', 'named', 'kiss', 'Love'),
+      L3: act('Long', 'named', 'kiss', 'Long'), L4: act('Forced', 'named', 'kiss', 'Forced'),
+      R1: act('Dominant', 'named', 'kiss', 'Dominant'), R2: act('Side', 'named', 'kiss', 'Side'),
+      R3: act('Feed (vampire)', 'named', 'kiss', 'Vampire')
+    }),
+    masturbate: () => S().masturbating
+      ? slots({ T: off('Masturbating'), L4: act('Stop', 'masturbate', 'stop'), R4: act('Harder', 'masturbate', 'harder') })
+      : slots({ L4: act('Standing', 'masturbate', 'standing'), T: act('Kneeling', 'masturbate', 'kneeling'), R4: act('Laying', 'masturbate', 'laying') }),
+    pose: () => {
+      if (inGroup()) {
+        return slots({
+          L1: act('Chair', 'order', 'DoChair', '', 'slaves'), L2: act('Light', 'order', 'DoLight', '', 'slaves'),
+          L3: act('Flowers', 'order', 'DoFlowers', '', 'slaves'), L4: act('Drinks', 'order', 'DoDrinks', '', 'slaves'),
+          L5: act('Cute', 'order', 'DoCute', '', 'slaves'), L6: act('Dance', 'order', 'DoDance', '', 'slaves'),
+          L7: act('Music', 'order', 'DoMusic', '', 'slaves'), R1: act('Submissive', 'order', 'DoSubmissive', '', 'slaves'),
+          R2: act('Ass', 'order', 'DoAssPresentation', '', 'slaves'), R3: act('Breasts', 'order', 'DoBreastPresentation', '', 'slaves'),
+          R4: act('Pussy', 'order', 'DoPussyPresentation', '', 'slaves'), R5: act('Display', 'named', 'display'),
+          R6: act('Kneel', 'named', 'kneel'), R7: act('Stand at attention', 'named', 'attention')
+        });
+      }
+      const p = (l, t) => act(l, 'named', 'pose', t);
+      return slots({
+        T: S().pose ? act('Posing: ' + S().pose + ' (stop)', 'named', 'stand') : null,
+        L1: p('Chair', 'chair'), L2: p('Light', 'light'), L3: p('Flowers', 'flowers'), L4: p('Drinks', 'drinks'),
+        L5: p('Cute', 'cute'), L6: p('Dance', 'dance'), L7: p('Music', 'music'), R1: p('Submissive', 'submissive'),
+        R2: p('Ass', 'ass'), R3: p('Breasts', 'breasts'), R4: p('Pussy', 'pussy'),
+        R5: act('Display', 'named', 'display'), R6: act('Kneel', 'named', 'kneel'), R7: act('Stand at attention', 'named', 'attention')
+      });
+    },
+    restrain: () => {
+      const s = S();
+      const g = inGroup();
+      const v = (l, k) => sub(l, 'variant', { kind: k }, { g: g });
+      return slots({
+        T: v('Tie up', 'tie'), L1: v('Chains', 'chains'), L2: v('Post', 'post'), L3: v('Cage', 'cage'),
+        L4: v('Cross', 'cross'), L5: v('Pillory', 'pillory'), L6: v('Wheel', 'wheel'),
+        L7: g ? act('Untie all', 'restrain', 'untie') : (s.restrained || s.tied ? act('Untie (' + (s.restrained || 'tied') + ')', 'restrain', 'untie') : null),
+        R1: g ? null : (ctx.dd ? act('Bondage (SexLab overlay)', 'overlay') : null),
+        R2: g ? null : sub('DOM gear', 'gear'),
+        R3: sub('Jail', 'jail', {}, { g: g }),
+        R4: g ? act('All into bags', 'order', 'InBag', '', 'slaves') : act('Put in bag', 'named', 'bag')
+      });
+    },
+    gear: () => slots({
+      T: sub('Blindfold', 'blindfold'),
+      L1: act('Cuffs back', 'restrain', 'cuff', '0'), L2: act('Cuffs front', 'restrain', 'cuff', '1'),
+      L3: act('Cuffs crossed', 'restrain', 'cuff', '2'), L4: act('Cuffs boxtied', 'restrain', 'cuff', '3'),
+      L5: act('Yoke', 'restrain', 'cuff', '4'), L6: act('Armbinder', 'restrain', 'cuff', '5'), L7: act('Uncuff', 'restrain', 'uncuff'),
+      R1: act('Gag cloth', 'restrain', 'gag', 'cloth'), R2: act('Ball gag', 'restrain', 'gag', 'ball'),
+      R3: act('Ring gag', 'restrain', 'gag', 'ring'), R4: act('Log bit', 'restrain', 'gag', 'log'),
+      R5: act('Vaginal plug', 'restrain', 'plug', 'vaginal'), R6: act('Anal plug', 'restrain', 'plug', 'anal'),
+      R7: act('Remove plugs', 'dom', 'removeplugs')
+    }),
+    blindfold: () => slots({
+      L1: act('Leather', 'restrain', 'blindfold', '0'), L2: act('DD', 'restrain', 'blindfold', '1'),
+      L3: act('Black', 'restrain', 'blindfold', '2'), L4: act('Cloth', 'restrain', 'blindfold', '3'),
+      R1: act('Hood', 'restrain', 'blindfold', '4'), R2: act('DB', 'restrain', 'blindfold', '5'),
+      R3: act('Random', 'restrain', 'blindfold', 'random'), R4: act('Remove', 'restrain', 'blindfold', 'remove')
+    }),
+    clothes: () => {
+      const s = S();
+      const restrained = !!s.restrained;
+      return slots({
+        T: restrained ? off('Restrained...') : act('Order to strip', 'named', 'strip'),
+        L1: restrained ? off('Restrained...') : act('Rip off', 'named', 'rip'),
+        L2: restrained ? off('Restrained...') : act('Rip off everything', 'named', 'ripall'),
+        L3: restrained ? off('Restrained...') : act('Strip entirely', 'named', 'stripall'),
+        L4: act('Naked: ' + onoff(s.naked), 'named', 'naked'),
+        L5: act('Weapons: ' + (s.weapons ? 'hold' : 'none'), 'named', s.weapons ? 'noweapons' : 'weapons'),
+        L6: act('Armor: ' + (s.armor ? 'wear' : 'none'), 'named', s.armor ? 'noarmor' : 'armor'),
+        L7: act('Re-equip inventory', 'named', 'equip'),
+        R1: act('Order to dress', 'dress'),
+        R4: act('Clean cum', 'sexlab', 'cleancum'),
+        R5: act('Inventory', 'named', 'inventory')
+      });
+    },
+    status: () => {
+      const s = S();
+      return slots({
+        T: act('Status', 'dom', 'status'),
+        L1: act('Personality', 'dom', 'traits'),
+        L2: act('Feelings', 'dom', 'feelings'),
+        L3: act('Mood', 'dom', 'mood'),
+        L4: act('Respectful: ' + onoff(s.respectful), 'status', 'respectful', s.respectful ? '0' : '1'),
+        L5: act('Silent: ' + onoff(s.silent), 'status', 'silent', s.silent ? '0' : '1'),
+        L6: act('Fight for me: ' + onoff(s.fight), 'status', 'fight', s.fight ? '0' : '1'),
+        L7: act('Orgasm: ' + (s.orgDenied ? 'denied' : 'allowed'), 'status', 'orgasm', s.orgDenied ? '1' : '0'),
+        R1: sub('Task', 'task'),
+        R2: sub('Jail', 'jail'),
+        R3: act('DOM Info (overlay)', 'overlay'),
+        R4: act('DOM Debug (overlay)', 'overlay'),
+        R5: act('Diary', 'dom', 'diary'),
+        R6: act('Fix me', 'dom', 'fixme')
+      });
+    },
+    management: () => slots({
+      T: act('List trainees', 'trainer', 'list'),
+      L1: act('Set base camp', 'trainer', 'camp'),
+      L2: act(S().behaviour === 'travel' ? 'Travelling' : 'Go to base camp', 'trainer', 'travel'),
+      L3: act(S().behaviour === 'guard' ? 'Guarding' : 'Guard here', 'trainer', 'guard'),
+      R1: act('Gather trainees', 'trainer', 'gather'),
+      R2: sub('Add trainee', 'list', { listId: 'nontrainees', title: 'add trainee', run: id => ['trainer', 'add', id] }),
+      R3: sub('Unload trainee', 'list', { listId: 'trainees', title: 'unload trainee', run: id => ['trainer', 'unload_one', id] }),
+      R4: act('Unload all trainees', 'trainer', 'unload_all')
+    }),
+    trainees: () => slots({
+      L1: act('Display trainees', 'trainer', 'display'),
+      L2: act('Tie up trainees', 'trainer', 'tie'),
+      L3: act('Chain trainees', 'trainer', 'chain'),
+      L4: act('Restrain trainees', 'trainer', 'restrain'),
+      R1: act('Masturbate trainees', 'trainer', 'masturbate'),
+      R2: act('Punish trainees', 'trainer', 'punish'),
+      R3: act('Rape trainees', 'trainer', 'rape'),
+      R4: act('Orgy', 'trainer', 'orgy')
+    }),
+    npc_status: () => slots({
+      L1: act('Personality', 'dom', 'traits'),
+      L2: act('Feelings', 'dom', 'feelings'),
+      L3: act('Mood', 'dom', 'mood'),
+      L4: act('Status', 'dom', 'status'),
+      R1: act('Open inventory', 'dom', 'inventory'),
+      R2: sub('Praise', 'praise'),
+      R3: sub('Comfort', 'comfort'),
+      R4: ctx.kind === 'slaver' ? act('Dismiss slaver', 'dom', 'dismiss') : act('Recruit slaver', 'dom', 'recruit')
+    }),
+    npc_abuse: () => slots({
+      L1: sub('Punish', 'punish'),
+      L2: sub('Upkeeping', 'upkeep'),
+      L3: sub('Insult', 'insult'),
+      L4: act('Feed', 'named', 'feed'),
+      R1: sub('Praise', 'praise'),
+      R2: act('Hug', 'sexlab', 'hug'),
+      R3: sub('Flatter', 'flatter'),
+      R4: S().walk4 ? act('Walk normal', 'follow', 'walk4', '0') : act('Walk on 4', 'follow', 'walk4', '1')
+    }),
+    services: () => slots({
+      L1: sub('Rape slave', 'sex', { preset: 'rape' }),
+      L2: sub('Sex with...', 'list', { listId: 'actors', title: 'sex with', pickTo: 'sex' }),
+      L3: act('Player 3some (Scene Creator)', 'overlay'),
+      L4: act('Threesome (Scene Creator)', 'overlay'),
+      R1: act('Player 4some (Scene Creator)', 'overlay'),
+      R2: act('Foursome (Scene Creator)', 'overlay'),
+      R3: act('Re-equip inventory', 'named', 'equip'),
+      R4: act('Equip no clothes', 'named', 'naked')
+    }),
+
+    // ===== setters (hub = Start) =====
+    punish: (args) => setterPunish(args),
+    praise: (args) => setterPraise(args),
+    variant: (args) => setterVariant(args),
+    sex: (args) => setterSex(args),
+    list: (args) => listRing(args)
+  };
+
+  // ---------- setter: punish ----------
+  function needList(id, arg) {
+    const key = id + '|' + (arg || '');
+    if (!(key in lists)) { lists[key] = null; send(enc(['list', id, arg || ''])); }
+    return lists[key];
+  }
+  function setterPunish(a) {
+    const reasons = needList('punish_reasons');
+    const types = needList('punish_types');
+    if (a.reason === undefined && reasons && reasons.length) a.reason = reasons[0].v;
+    if (a.type === undefined && types && types.length) a.type = types[0].v;
+    const m = {
+      T: fn('Reason: ' + (a.reason || '...'), () => push('list', { listId: 'punish_reasons', title: 'reason', pick: it => { a.reason = it.v; } }))
+    };
+    fillRadios(m, types, a.type, v => { a.type = v; });
+    const out = slots(m);
+    out.hub = { label: '▶ Start', start: true, run: () => ['punish', a.reason || 'being a bad slave', a.type || 'pain'] };
+    return out;
+  }
+  function setterPraise(a) {
+    const reasons = needList('praise_reasons');
+    const types = needList('praise_types');
+    if (a.reason === undefined && reasons && reasons.length) a.reason = reasons[0].v;
+    if (a.type === undefined && types && types.length) a.type = types[0].v;
+    const m = {
+      T: fn('Reason: ' + (a.reason || '...'), () => push('list', { listId: 'praise_reasons', title: 'reason', pick: it => { a.reason = it.v; } }))
+    };
+    fillRadios(m, types, a.type, v => { a.type = v; });
+    const out = slots(m);
+    out.hub = { label: '▶ Start', start: true, run: () => ['praise', a.reason || '', a.type || 'tell'] };
+    return out;
+  }
+  // L1-L7, R1-R7 radios from a list (14 at most)
+  function fillRadios(m, items, cur, set, maxN) {
+    if (!items) { m.L4 = off('loading...'); return; }
+    const keys = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7'].slice(0, maxN || 14);
+    items.slice(0, keys.length).forEach((it, i) => {
+      const selected = it.v === cur;
+      m[keys[i]] = fn((selected ? '● ' : '○ ') + it.l, () => { set(it.v); render(); }, { sel: selected, stay: true });
+    });
+  }
+
+  // ---------- setter: restrain variant ----------
+  function setterVariant(a) {
+    const g = inGroup();
+    if (g) {
+      // DOM's group restrain orders take no variant (DOMAllOrderSlaves TieUp / Chain / ...).
+      const out = slots({ T: off(a.kind + ': all slaves') });
+      out.hub = { label: '▶ Start', start: true, run: () => ['restrain', a.kind, 'all', '0', '0'] };
+      return out;
+    }
+    const items = needList('variants', a.kind);
+    if (a.variant === undefined) a.variant = 'random';
+    const m = { T: off('Variant: ' + labelOf(items, a.variant)) };
+    fillRadios(m, items, a.variant, v => { a.variant = v; }, 12);
+    m.R6 = fn('Gag: ' + onoff(a.gag), () => { a.gag = !a.gag; render(); }, { stay: true, on: !!a.gag });
+    m.R7 = fn('Blindfold: ' + onoff(a.blind), () => { a.blind = !a.blind; render(); }, { stay: true, on: !!a.blind });
+    m.B = fn((a.variant === 'random' ? '● ' : '○ ') + 'Random', () => { a.variant = 'random'; render(); }, { stay: true, sel: a.variant === 'random' });
+    const out = slots(m);
+    out.hub = { label: '▶ Start', start: true, run: () => ['restrain', a.kind, a.variant, a.gag ? '1' : '0', a.blind ? '1' : '0'] };
+    return out;
+  }
+  function labelOf(items, v) {
+    if (v === 'random') return 'random';
+    const it = (items || []).find(x => x.v === v);
+    return it ? it.l : String(v);
+  }
+
+  // ---------- setter: sex (SkyrimNet_SexLab intent) ----------
+  const PRESETS = {
+    sex: { intent: 'sexual activities', method: 'sexual', style: 'normally', setting: 'consensual', victim: 'none', direction: 'random' },
+    affection: { intent: 'show affection', method: 'kissing', style: 'gently', setting: 'nonsexual_kissing', victim: 'none', direction: 'random' },
+    rape: { intent: 'sexual assault', method: 'sexual', style: 'forcefully', setting: 'punish_pleasure_pain_rape', victim: 'target', direction: 'random' },
+    punish: { intent: 'punish', method: 'spanking', style: 'forcefully', setting: 'punish_spanking', victim: 'target', direction: 'giving' },
+    masturbation: { intent: 'sexual activities', method: 'sexual', style: 'normally', setting: 'default', victim: 'none', direction: 'random', solo: true },
+    comfort: { intent: 'comfort', method: 'sexual', style: 'gently', setting: 'consensual', victim: 'none', direction: 'random' }
+  };
+  const INTENTS = ['show affection', 'comfort', 'sexual activities', 'sexual assault', 'punish'];
+  const METHODS = ['sexual', 'kissing', 'headpat', 'hugging', 'cuddling', 'spooning', 'sitting', 'laying', 'standing', 'spanking', 'whip', 'slapping', 'pussyslap', 'milking'];
+  const STYLES = ['forcefully', 'normally', 'gently'];
+  const DIRS = ['giving', 'receiving', 'random'];
+  const SETTINGS = ['nonsexual', 'nonsexual_platonic', 'nonsexual_kissing', 'nonsexual_male_position_0', 'nonsexual_male_position_1',
+    'nonsexual_male_position_2', 'default', 'consensual', 'no_penis', 'pleasure_pain', 'punish_spanking', 'punish_spanking_victim_nude',
+    'punish_whipping_oral', 'punish_pleasure_pain_rape'];
+  const KINKS = ['doggy', 'cowgirl', 'standing', 'holding', 'rough', 'bound', 'handjob', 'boobjob', 'creampie', 'facial', 'in mouth', 'footjob', 'fisting'];
+  function applyPreset(a, name) {
+    const p = PRESETS[name] || PRESETS.sex;
+    Object.assign(a, { intent: p.intent, method: p.method, style: p.style, setting: p.setting, victim: p.victim, direction: p.direction });
+    if (p.solo) a.with = null;
+    else if (!a.with) a.with = ctx.player;
+  }
+  function cycle(arr, cur) { const i = arr.indexOf(cur); return arr[(i + 1) % arr.length]; }
+  function choose(title, arr, cur, set) {
+    push('list', { title: title, items: arr.map(x => ({ v: x, l: x })), cur: cur, pick: it => set(it.v) });
+  }
+  function setterSex(a) {
+    if (!a.init) { a.init = true; a.tags = a.tags || []; applyPreset(a, a.preset || 'sex'); if (a.withPick) a.with = a.withPick; }
+    const withName = a.with ? a.with.name : 'none';
+    const m = {
+      T: fn('Intent: ' + a.intent, () => choose('intent', INTENTS, a.intent, v => { a.intent = v; }), { stay: true }),
+      L1: fn('With: ' + withName, () => push('list', { listId: 'actors', title: 'with', extra: [{ v: 'none', l: 'none' }], pick: it => { a.with = it.v === 'none' ? null : { id: it.v, name: it.l }; } }), { stay: true }),
+      L2: act('More actors (Scene Creator)', 'overlay'),
+      L3: fn('Victim: ' + a.victim, () => { a.victim = cycle(['none', 'target', 'with'], a.victim); render(); }, { stay: true }),
+      L4: fn('Method: ' + a.method, () => choose('method', METHODS, a.method, v => { a.method = v; }), { stay: true }),
+      L5: fn('Direction: ' + a.direction, () => { a.direction = cycle(DIRS, a.direction); render(); }, { stay: true }),
+      L6: fn('Style: ' + a.style, () => { a.style = cycle(STYLES, a.style); render(); }, { stay: true }),
+      L7: fn('Setting: ' + a.setting, () => choose('setting', SETTINGS, a.setting, v => { a.setting = v; }), { stay: true }),
+      R1: fn('Preset: Sex', () => { applyPreset(a, 'sex'); render(); }, { stay: true }),
+      R2: fn('Preset: Affection', () => { applyPreset(a, 'affection'); render(); }, { stay: true }),
+      R3: fn('Preset: Rape', () => { applyPreset(a, 'rape'); render(); }, { stay: true }),
+      R4: fn('Preset: Punish', () => { applyPreset(a, 'punish'); render(); }, { stay: true }),
+      R5: fn('Preset: Masturbation', () => { applyPreset(a, 'masturbation'); render(); }, { stay: true }),
+      R6: fn('Sex with...', () => push('list', { listId: 'actors', title: 'sex with', pick: it => { a.with = { id: it.v, name: it.l }; } }), { stay: true }),
+      R7: act('Player 3some (Scene Creator)', 'overlay'),
+      B: fn('Tags: ' + (a.tags.length ? a.tags.join(', ') : 'none'), () => push('list', {
+        title: 'tags', multi: true, items: KINKS.map(x => ({ v: x, l: x })), isOn: v => a.tags.indexOf(v) >= 0,
+        pick: it => { const i = a.tags.indexOf(it.v); if (i >= 0) a.tags.splice(i, 1); else a.tags.push(it.v); }
+      }), { stay: true })
+    };
+    const out = slots(m);
+    out.hub = {
+      label: '▶ Start', start: true,
+      run: () => ['sex', a.intent, a.with ? a.with.id : 'none', a.with ? a.victim : 'none', a.method, a.direction, a.style, a.setting, a.tags.join(',')]
+    };
+    return out;
+  }
+
+  // ---------- pickers ----------
+  // args: listId (Papyrus list) or items (static); pick(item) returns to the parent ring; run(id) runs an action;
+  // pickTo: open that ring with the pick (Services -> Sex with); multi: stays open, isOn marks.
+  function listRing(a) {
+    let items = a.items;
+    if (!items && a.listId) items = needList(a.listId, a.arg);
+    if (items && a.extra && !a.merged) { items = a.extra.concat(items); }
+    if (!items) return slots({ T: off('loading...') });
+    const page = a.page || 0;
+    const per = 15;
+    const pages = Math.max(1, Math.ceil(items.length / per));
+    const keys = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'T'];
+    const m = {};
+    items.slice(page * per, page * per + per).forEach((it, i) => {
+      const marked = a.multi ? a.isOn(it.v) : (a.cur !== undefined && a.cur === it.v);
+      const label = (a.multi || a.cur !== undefined ? (marked ? '● ' : '○ ') : '') + it.l;
+      if (a.run) m[keys[i]] = { label: label, run: a.run(it.v) };
+      else if (a.pickTo) m[keys[i]] = fn(label, () => { stack.pop(); push(a.pickTo, { preset: 'sex', withPick: { id: it.v, name: it.l } }); });
+      else m[keys[i]] = fn(label, () => { a.pick(it); if (a.multi) render(); else back(); }, { stay: true, sel: marked });
+    });
+    if (items.length === 0) m.T = off('nobody');
+    if (pages > 1) m.B = fn('More (' + (page + 1) + '/' + pages + ')', () => { a.page = (page + 1) % pages; render(); }, { stay: true });
+    return slots(m);
+  }
+
+  // ---------- navigation ----------
+  function push(id, args, g) {
+    const parentG = inGroup();
+    stack.push({ id: id, args: args || {}, g: g === undefined ? parentG : (g || parentG) });
+    hot = -1;
+    render();
+  }
+  function back() {
+    if (stack.length <= 1) { close(); return; }
+    stack.pop();
+    hot = -1;
+    render();
+  }
+  function close() {
+    document.getElementById('wrap').classList.add('hidden');
+    ctx = null;
+    stack = [];
+    send('close');
+  }
+  function runParts(parts) {
+    const verb = inGroup() ? 'rung' : 'run';
+    document.getElementById('wrap').classList.add('hidden');
+    send(enc([verb].concat(parts)));
+    ctx = null;
+    stack = [];
+  }
+  function activate(i) {
+    if (!current) return;
+    if (i === 16) {
+      const h = current.hub;
+      if (h && h.start) { runParts(h.run()); return; }
+      back();
+      return;
+    }
+    const s = current[i];
+    if (!s || s.off) return;
+    if (s.ring) { push(s.ring, Object.assign({}, s.args), s.g); return; }
+    if (s.run) { runParts(s.run); return; }
+    if (s.fn) { s.fn(); }
+  }
+
+  // ---------- render ----------
+  function ringTitle() {
+    const t = top();
+    if (t && t.g) return 'all slaves';
+    return ctx.title || '';
+  }
+  function crumbText() {
+    return stack.slice(1).map(x => (x.args && x.args.title) || x.id.replace(/^g_/, '').replace(/_/g, ' ')).join(' › ');
+  }
+  function render() {
+    if (!ctx) return;
+    const t = top();
+    const def = RINGS[t.id];
+    current = def ? def(t.args) : slots({});
+    document.getElementById('title').textContent = ringTitle();
+    document.getElementById('crumb').textContent = crumbText();
+    const host = document.getElementById('slots');
+    let html = '';
+    for (let i = 0; i < 16; i++) {
+      const s = current[i];
+      if (!s) continue;
+      const cls = ['slot'];
+      if (s.off) cls.push('off');
+      if (s.sel) cls.push('sel');
+      if (s.on) cls.push('on');
+      if (i === hot) cls.push('hot');
+      html += '<div class="' + cls.join(' ') + '" data-i="' + i + '" style="' + slotStyle(i) + '"><span>' + esc(s.label) + '</span></div>';
+    }
+    host.innerHTML = html;
+    const hub = document.getElementById('hub');
+    const h = current.hub;
+    hub.textContent = h ? h.label : (stack.length <= 1 ? 'Close' : 'Back');
+    hub.className = (h && h.start ? 'start' : '') + (hot === 16 ? ' hot' : '');
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+  // ---------- input ----------
+  document.getElementById('slots').addEventListener('click', e => {
+    const el = e.target.closest('.slot');
+    if (el) activate(Number(el.getAttribute('data-i')));
+  });
+  document.getElementById('slots').addEventListener('mouseover', e => {
+    const el = e.target.closest('.slot');
+    if (el) setHot(Number(el.getAttribute('data-i')));
+  });
+  document.getElementById('hub').addEventListener('click', () => activate(16));
+  document.getElementById('hub').addEventListener('mouseover', () => setHot(16));
+  document.getElementById('veil').addEventListener('click', () => back());
+  document.addEventListener('contextmenu', e => { e.preventDefault(); if (ctx) back(); });
+  document.addEventListener('mousedown', e => { if (e.button === 2 && ctx) { e.preventDefault(); } });
+
+  function setHot(i) {
+    if (hot === i) return;
+    hot = i;
+    document.querySelectorAll('.slot.hot').forEach(x => x.classList.remove('hot'));
+    const el = document.querySelector('.slot[data-i="' + i + '"]');
+    if (el) el.classList.add('hot');
+    document.getElementById('hub').classList.toggle('hot', i === 16);
+  }
+  // Arrow keys (and the gamepad's d-pad / left stick in Magelight's "keys" style): nearest slot that way.
+  function moveHot(dx, dy) {
+    if (!current) return;
+    const from = hot >= 0 && hot < 16 ? slotCentre(hot) : { x: 0, y: 0 };
+    let best = -1, bestScore = Infinity;
+    const cands = [];
+    for (let i = 0; i < 16; i++) if (current[i] && !current[i].off) cands.push(i);
+    cands.push(16);
+    cands.forEach(i => {
+      if (i === hot) return;
+      const c = i === 16 ? { x: 0, y: 0 } : slotCentre(i);
+      const vx = c.x - from.x, vy = c.y - from.y;
+      const along = vx * dx + vy * dy;
+      if (along <= 0.5) return;
+      const across = Math.abs(vx * dy - vy * dx);
+      const score = along + across * 2.2;
+      if (score < bestScore) { bestScore = score; best = i; }
+    });
+    if (best >= 0) setHot(best);
+  }
+  document.addEventListener('keydown', e => {
+    if (!ctx) return;
+    const k = e.keyCode;
+    if (k === 27) { e.preventDefault(); back(); return; }                       // Esc / gamepad B
+    if (ctx.vk && k === ctx.vk) { e.preventDefault(); close(); return; }       // the wheel key again
+    if (k === 13 || k === 32) { e.preventDefault(); if (hot >= 0) activate(hot); else setHot(16); return; }
+    if (k === 8) { e.preventDefault(); back(); return; }
+    if (k === 37) { e.preventDefault(); moveHot(-1, 0); return; }
+    if (k === 39) { e.preventDefault(); moveHot(1, 0); return; }
+    if (k === 38) { e.preventDefault(); moveHot(0, -1); return; }
+    if (k === 40) { e.preventDefault(); moveHot(0, 1); return; }
+  });
+
+  // ---------- host entry points ----------
+  window.domWheelOpen = function (json) {
+    let data;
+    try { data = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { return; }
+    ctx = data || {};
+    Object.keys(lists).forEach(k => delete lists[k]);
+    stack = [{ id: 'root', args: {}, g: ctx.kind === 'group' }];
+    hot = -1;
+    captureEscape();
+    document.getElementById('wrap').classList.remove('hidden');
+    render();
+  };
+  window.domWheelList = function (json) {
+    let data;
+    try { data = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { return; }
+    if (!data || !data.id) return;
+    lists[data.id + '|' + (data.arg || '')] = data.items || [];
+    render();
+  };
+  captureEscape();
+})();
+</script>
+</body>
+</html>

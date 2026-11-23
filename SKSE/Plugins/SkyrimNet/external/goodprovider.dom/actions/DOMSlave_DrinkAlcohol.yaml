@@ -7,7 +7,7 @@ executionFunctionName: DOMOrder_Execute
 parameterMapping:
   - type: speaker
     name: akTarget
-    description: The slave being ordered
+    description: The slave doing this
   - type: static
     name: kind
     value: drink
@@ -23,10 +23,18 @@ parameterMapping:
   - type: static
     name: arg2
     value: "alcohol"
+  - type: static
+    name: selfDesc
+    value: drinks alcohol
 
 enabled: true
 eligibilityRules:
   - conditions:
+      - decoratorName: dom_slave_just_reacted
+        arguments:
+          - currentActor
+        comparisonOperator: "<"
+        expectedValue: 1
       - decoratorName: get_faction_rank
         arguments:
           - currentActor

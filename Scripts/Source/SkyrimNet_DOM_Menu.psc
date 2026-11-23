@@ -60,11 +60,38 @@ DOM_SlaveManager Function GetSlaveManager()
     return None
 EndFunction
 
+; DOM hotkey wheel (SkyrimNet_DOM_Wheel): while it dispatches, its target and group mode replace the SexLab overlay's
+; focus, so a stale overlay focus ("all_slaves") can't turn a single-slave pick into a group order.
+Bool wheel_dispatching = false
+Actor wheel_target = None
+Bool wheel_group = false
+
+Function WheelBeginDispatch(Actor target, Bool group)
+    wheel_dispatching = true
+    wheel_target = target
+    wheel_group = group
+EndFunction
+
+Function WheelEndDispatch()
+    wheel_dispatching = false
+    wheel_target = None
+    wheel_group = false
+EndFunction
+
 Actor Function FocusActor()
+    if wheel_dispatching
+        return wheel_target
+    endif
     return SkyrimNet_SexLab_WebUI.WebUI_GetFocusActor()
 EndFunction
 
 String Function FocusKind()
+    if wheel_dispatching
+        if wheel_group
+            return "all_slaves"
+        endif
+        return "actor"
+    endif
     return SkyrimNet_SexLab_WebUI.WebUI_GetFocusKind()
 EndFunction
 
@@ -100,6 +127,9 @@ Function OrderNarration(Actor speaker, Actor target, String orderDesc)
     SkyrimNet_SexLab_Utilities.DirectNarration(msg, speaker, target)
     if target
         Obey(speaker, target, orderDesc)
+        if SkyrimNet_DOM_Obedience.NativeReady()
+            SkyrimNet_DOM_Native.ArmReacted(target, SkyrimNet_DOM_Obedience.REACTED_MS())
+        endif
     endif
 EndFunction
 
@@ -167,13 +197,238 @@ String Function OrderEventKind(String eventName)
         return "work"
     elseif eventName == "NoOrgasm" || eventName == "FreeOrgasm"
         return "orgasm"
+    elseif eventName == "Shower"
+        return "shower"
+    elseif eventName == "TurnAround"
+        return "turn"
+    elseif eventName == "WearAll"
+        return "naked"
+    elseif eventName == "StripWeapons"
+        return "noweapons"
+    elseif eventName == "StripArmor"
+        return "noarmor"
+    elseif eventName == "FollowIfPosing"
+        return "follow"
+    elseif eventName == "DoChair"
+        return "chair"
+    elseif eventName == "DoLight"
+        return "light"
+    elseif eventName == "DoFlowers"
+        return "flowers"
+    elseif eventName == "DoDrinks"
+        return "drinks"
+    elseif eventName == "DoCute"
+        return "cute"
+    elseif eventName == "DoDance"
+        return "dance"
+    elseif eventName == "DoMusic"
+        return "music"
+    elseif eventName == "DoSubmissive"
+        return "submissive"
+    elseif eventName == "DoAssPresentation"
+        return "ass"
+    elseif eventName == "DoBreastPresentation"
+        return "breasts"
+    elseif eventName == "DoPussyPresentation"
+        return "pussy"
     endif
     return ""
+EndFunction
+
+; Group orders DOM narrates itself, one event per slave (OnPraised, OnUndress, ...): the menu adds no DN.
+Bool Function DomNarratesGroupEvent(String eventName)
+    return eventName == "Praise" || eventName == "Scold" || eventName == "Insult" || eventName == "Flatter" \
+        || eventName == "Threaten" || eventName == "Promise" || eventName == "Strip" || eventName == "StripAll"
+EndFunction
+
+; his / her from the actor's sex in game (not from the name).
+String Function Possessive(Actor akActor)
+    if akActor && akActor.GetLeveledActorBase().GetSex() == 1
+        return "her"
+    endif
+    return "his"
+EndFunction
+
+; Words after "{speaker} orders {his} slaves to " for a group order event; "" when unknown.
+String Function GroupOrderDesc(Actor speaker, String eventName, String type)
+    String who = SpeakerName(speaker)
+    if eventName == "Follow"
+        return "follow"
+    elseif eventName == "FollowIfPosing"
+        return "stop posing and follow"
+    elseif eventName == "StandStill"
+        return "stand still"
+    elseif eventName == "WaitHere"
+        return "wait here"
+    elseif eventName == "Kneel"
+        return "kneel"
+    elseif eventName == "Attention"
+        return "stand at attention"
+    elseif eventName == "Display"
+        return "display themselves"
+    elseif eventName == "Salute"
+        return "salute"
+    elseif eventName == "Masturbate"
+        return "masturbate"
+    elseif eventName == "BeNaked"
+        return "stay naked"
+    elseif eventName == "DontBeNaked"
+        return "get dressed"
+    elseif eventName == "WearAll"
+        return "wear everything they carry"
+    elseif eventName == "StripWeapons"
+        return "put away their weapons"
+    elseif eventName == "StripArmor"
+        return "take off their armor"
+    elseif eventName == "EquipInventoryForced"
+        return "put their gear back on"
+    elseif eventName == "Shower"
+        return "wash themselves"
+    elseif eventName == "LookAtMe"
+        return "look at "+who
+    elseif eventName == "TurnAround"
+        return "turn around"
+    elseif eventName == "ComeHere"
+        return "come to "+who
+    elseif eventName == "DrinkThis"
+        if type == "alcohol"
+            return "drink alcohol"
+        endif
+        return "drink a potion"
+    elseif eventName == "MarkMe"
+        return "be marked as "+who+"'s property"
+    elseif eventName == "BrandMe"
+        return "be branded with "+who+"'s brand"
+    elseif eventName == "AddGag"
+        return "be gagged"
+    elseif eventName == "AddBlindfold"
+        return "be blindfolded"
+    elseif eventName == "AddGagAndBlindfold"
+        return "be gagged and blindfolded"
+    elseif eventName == "RemoveGag"
+        return "have their gags removed"
+    elseif eventName == "RemoveBlindfold"
+        return "have their blindfolds removed"
+    elseif eventName == "RemoveGagAndBlindfold"
+        return "have their gags and blindfolds removed"
+    elseif eventName == "InBag"
+        return "crawl into burlap sacks"
+    elseif eventName == "OutBag"
+        return "come out of their burlap sacks"
+    elseif eventName == "GatherBag"
+        return "stay in their sacks while "+who+" gathers them"
+    elseif eventName == "BeRespectful"
+        return "be respectful"
+    elseif eventName == "BeSilent"
+        return "stay silent"
+    elseif eventName == "FightForMe"
+        return "fight for "+who
+    elseif eventName == "DontFightForMe"
+        return "stop fighting for "+who
+    elseif eventName == "FreeOrgasm"
+        return "orgasm freely"
+    elseif eventName == "NoOrgasm"
+        return "deny themselves any orgasm"
+    elseif eventName == "Work"
+        return "work"
+    elseif eventName == "TieUp"
+        return "be tied up"
+    elseif eventName == "Chain"
+        return "be chained"
+    elseif eventName == "Post"
+        return "be tied to posts"
+    elseif eventName == "Cage"
+        return "get into cages"
+    elseif eventName == "Cross"
+        return "be put on crosses"
+    elseif eventName == "Pillory"
+        return "be locked in pillories"
+    elseif eventName == "Wheel"
+        return "be bound to wheels"
+    elseif eventName == "Untie"
+        return "be untied"
+    elseif eventName == "DoChair"
+        return "pose on a chair"
+    elseif eventName == "DoLight"
+        return "hold up a light"
+    elseif eventName == "DoFlowers"
+        return "pose with flowers"
+    elseif eventName == "DoDrinks"
+        return "serve drinks"
+    elseif eventName == "DoCute"
+        return "pose cutely"
+    elseif eventName == "DoDance"
+        return "dance"
+    elseif eventName == "DoMusic"
+        return "play music"
+    elseif eventName == "DoSubmissive"
+        return "take a submissive pose"
+    elseif eventName == "DoAssPresentation"
+        return "present their asses"
+    elseif eventName == "DoBreastPresentation"
+        return "present their breasts"
+    elseif eventName == "DoPussyPresentation"
+        return "present their pussies"
+    endif
+    return ""
+EndFunction
+
+; "Mary", "Mary and Sue", "Mary, Sue and Ann"
+String Function JoinNames(int names)
+    int n = JArray.count(names)
+    String out = ""
+    int i = 0
+    while i < n
+        if i > 0
+            if i == n - 1
+                out += " and "
+            else
+                out += ", "
+            endif
+        endif
+        out += JArray.getStr(names, i)
+        i += 1
+    endwhile
+    return out
+EndFunction
+
+; One combined line for a group order: "{speaker} orders {his} slaves to {desc}. Mary obeys. Sue refuses."
+; sexOrder: obedience mode 2 (masturbate) is a RegisterEvent when nobody refused; SexLab narrates the scenes.
+; Releases both arrays.
+Function GroupNarration(Actor speaker, String desc, int obeyed, int refused, Actor first, Bool sexOrder)
+    if !speaker
+        speaker = Game.GetPlayer()
+    endif
+    String msg = SpeakerName(speaker)+" orders "+Possessive(speaker)+" slaves to "+desc+"."
+    int no = JArray.count(obeyed)
+    int nr = JArray.count(refused)
+    if no == 1
+        msg += " "+JoinNames(obeyed)+" obeys."
+    elseif no > 1
+        msg += " "+JoinNames(obeyed)+" obey."
+    endif
+    if nr == 1
+        msg += " "+JoinNames(refused)+" refuses."
+    elseif nr > 1
+        msg += " "+JoinNames(refused)+" refuse."
+    endif
+    JValue.release(obeyed)
+    JValue.release(refused)
+    Trace("GroupNarration", msg)
+    if sexOrder && nr == 0
+        SkyrimNetApi.RegisterEvent("Order", msg, speaker, first)
+    else
+        SkyrimNet_SexLab_Utilities.DirectNarration(msg, speaker, first)
+    endif
 EndFunction
 
 Function GateOrderGroup(Actor speaker, DOM_Keys keys, String kind, String actionDesc, String eventName, String type, Bool slavers)
     if !keys
         return
+    endif
+    String desc = GroupOrderDesc(speaker, eventName, type)
+    if desc == ""
+        desc = actionDesc
     endif
     if kind == "" || !SkyrimNet_DOM_Obedience.NativeReady()
         if slavers
@@ -181,7 +436,9 @@ Function GateOrderGroup(Actor speaker, DOM_Keys keys, String kind, String action
         else
             keys.DOMAllOrderSlaves(eventName, type, false)
         endif
-        OrderNarration(speaker, None, actionDesc)
+        if !DomNarratesGroupEvent(eventName)
+            OrderNarration(speaker, None, desc)
+        endif
         return
     endif
     DOM_SlaveManager mgr = GetSlaveManager()
@@ -189,6 +446,11 @@ Function GateOrderGroup(Actor speaker, DOM_Keys keys, String kind, String action
     if !mgr || !mgr.actorAliases
         return
     endif
+    ; One quiet roll per slave, then one combined DN (wheels.md section 3 rule 3).
+    int obeyed = JValue.retain(JArray.object())
+    int refused = JValue.retain(JArray.object())
+    Actor first = None
+    Bool sexOrder = false
     int n = mgr.GetMaxActorCount()
     int i = 0
     while i < n
@@ -198,14 +460,29 @@ Function GateOrderGroup(Actor speaker, DOM_Keys keys, String kind, String action
             akRef = slave.GetActorRef()
         endif
         if akRef && akRef != player && !IsFleeingActor(akRef)
-            Int r = GateOrder(speaker, akRef, kind, actionDesc)
-            if r != 0
+            Int r = SkyrimNet_DOM_Obedience.TryOrderQuiet(speaker, akRef, kind, desc)
+            if !first
+                first = akRef
+            endif
+            if r == 0
+                JArray.addStr(refused, akRef.GetDisplayName())
+            else
+                if r == 2
+                    sexOrder = true
+                endif
                 keys.DOMDoActionActor(akRef, eventName, type, false)
-                FinishOrder(speaker, akRef, actionDesc, r)
+                JArray.addStr(obeyed, akRef.GetDisplayName())
             endif
         endif
         i += 1
     endwhile
+    if JArray.count(obeyed) + JArray.count(refused) == 0
+        JValue.release(obeyed)
+        JValue.release(refused)
+        Trace("GateOrderGroup", "no slaves for "+eventName)
+        return
+    endif
+    GroupNarration(speaker, desc, obeyed, refused, first, sexOrder)
 EndFunction
 
 Function SpeakAsPlayer(Actor speaker, Actor target, String line)
@@ -524,6 +801,9 @@ Function TM_SlavesPanelClose()
 EndFunction
 
 Function TM_StatusPanelOpen()
+    if wheel_dispatching
+        return
+    endif
     if IsAllSlaves()
         PushJson(TM_BuildGroupStatusJson())
         return
@@ -862,14 +1142,27 @@ Function TM_StatusApply(Actor speaker, Actor target, String control, String valu
 
     String orderDesc = control
     String kind = control
+    ; The DN says which way the toggle goes ("... to stop acting respectful. Mary obeys.").
     if control == "respectful"
         orderDesc = "be respectful"
+        if !wantOn
+            orderDesc = "stop acting respectful"
+        endif
     elseif control == "silent"
-        orderDesc = "be silent"
+        orderDesc = "stay silent"
+        if !wantOn
+            orderDesc = "speak freely again"
+        endif
     elseif control == "fight"
-        orderDesc = "fight for me"
+        orderDesc = "fight for "+SpeakerName(speaker)
+        if !wantOn
+            orderDesc = "stop fighting for "+SpeakerName(speaker)
+        endif
     elseif control == "orgasm"
-        orderDesc = "set orgasm status"
+        orderDesc = "orgasm freely"
+        if !wantOn
+            orderDesc = "go without any orgasm"
+        endif
     elseif control == "noorgasm"
         kind = "orgasm"
         orderDesc = "deny orgasm"
@@ -1001,33 +1294,7 @@ Function TM_MaidAll(DOM_Keys keys)
 EndFunction
 
 Function TM_MaidAllGated(Actor speaker, DOM_Keys keys)
-    DOM_SlaveManager mgr = GetSlaveManager()
-    Actor player = Game.GetPlayer()
-    if !mgr || !mgr.actorAliases
-        return
-    endif
-    int n = mgr.GetMaxActorCount()
-    int i = 0
-    while i < n
-        DOM_Actor slave = mgr.actorAliases[i] as DOM_Actor
-        Actor akRef = None
-        if slave
-            akRef = slave.GetActorRef()
-        endif
-        if akRef && akRef != player && !IsFleeingActor(akRef)
-            Int r = -1
-            if speaker
-                r = GateOrder(speaker, akRef, "maid", "clean the mess")
-            endif
-            if r != 0
-                keys.DOMDoCleanTheMess(akRef)
-                if speaker
-                    FinishOrder(speaker, akRef, "clean the mess", r)
-                endif
-            endif
-        endif
-        i += 1
-    endwhile
+    GroupTask(speaker, keys, "maid", 0)
 EndFunction
 
 Function TM_JailAll(int mode)
@@ -1035,11 +1302,24 @@ Function TM_JailAll(int mode)
 EndFunction
 
 Function TM_JailAllGated(Actor speaker, int mode)
+    GroupTask(speaker, GetKeys(), "jail", mode)
+EndFunction
+
+; task "maid" (DOMDoCleanTheMess) or "jail" (EnterJailTravel(mode)) for every slave. speaker None: no roll and no
+; narration (old callers). Otherwise one combined DN.
+Function GroupTask(Actor speaker, DOM_Keys keys, String task, int mode)
     DOM_SlaveManager mgr = GetSlaveManager()
     Actor player = Game.GetPlayer()
-    if !mgr || !mgr.actorAliases
+    if !mgr || !mgr.actorAliases || !keys
         return
     endif
+    String desc = "clean up as maids"
+    if task == "jail"
+        desc = "go to jail"
+    endif
+    int obeyed = JValue.retain(JArray.object())
+    int refused = JValue.retain(JArray.object())
+    Actor first = None
     int n = mgr.GetMaxActorCount()
     int i = 0
     while i < n
@@ -1051,17 +1331,30 @@ Function TM_JailAllGated(Actor speaker, int mode)
         if slave && akRef && akRef != player && !IsFleeingActor(akRef)
             Int r = -1
             if speaker
-                r = GateOrder(speaker, akRef, "jail", "go to jail")
+                r = SkyrimNet_DOM_Obedience.TryOrderQuiet(speaker, akRef, task, desc)
             endif
-            if r != 0
-                slave.EnterJailTravel(mode)
-                if speaker
-                    FinishOrder(speaker, akRef, "go to jail", r)
+            if !first
+                first = akRef
+            endif
+            if r == 0
+                JArray.addStr(refused, akRef.GetDisplayName())
+            else
+                if task == "jail"
+                    slave.EnterJailTravel(mode)
+                else
+                    keys.DOMDoCleanTheMess(akRef)
                 endif
+                JArray.addStr(obeyed, akRef.GetDisplayName())
             endif
         endif
         i += 1
     endwhile
+    if !speaker || JArray.count(obeyed) + JArray.count(refused) == 0
+        JValue.release(obeyed)
+        JValue.release(refused)
+        return
+    endif
+    GroupNarration(speaker, desc, obeyed, refused, first, false)
 EndFunction
 
 Function TM_DoOrder(Actor speaker, Actor target, String eventName, String type, String flag)
@@ -1074,7 +1367,11 @@ Function TM_DoOrder(Actor speaker, Actor target, String eventName, String type, 
     if group
         if flag == "bags"
             keys.DOMAllOrderBags(eventName, type, false)
-            OrderNarration(speaker, None, eventName)
+            String bagDesc = GroupOrderDesc(speaker, eventName, type)
+            if bagDesc == ""
+                bagDesc = eventName
+            endif
+            OrderNarration(speaker, None, bagDesc)
             return
         endif
         Bool slavers = flag == "slavers"
@@ -1121,7 +1418,11 @@ Function TM_DoNamed(Actor speaker, Actor target, String fn, String type)
     endif
     Bool group = type == "all" || IsAllSlaves() || !target
     if group
-        TM_DoNamedGroup(speaker, keys, fn)
+        String groupType = type
+        if groupType == "all"
+            groupType = ""
+        endif
+        TM_DoNamedGroup(speaker, keys, fn, groupType)
         return
     endif
     if IsFleeingActor(target)
@@ -1363,7 +1664,51 @@ Function TM_DoNamed(Actor speaker, Actor target, String fn, String type)
     endif
 EndFunction
 
-Function TM_DoNamedGroup(Actor speaker, DOM_Keys keys, String fn)
+Function TM_DoNamedGroup(Actor speaker, DOM_Keys keys, String fn, String type = "")
+    ; Upkeeping / clothes / gag group rows DOM sends as plain group orders (DOMAllUpkeepingMenu, DOMAllClothesMenu,
+    ; DOMAllGagAndBlindfoldMenu).
+    String plain = ""
+    if fn == "shower"
+        plain = "Shower"
+    elseif fn == "look"
+        plain = "LookAtMe"
+    elseif fn == "turn"
+        plain = "TurnAround"
+    elseif fn == "come"
+        plain = "ComeHere"
+    elseif fn == "drink"
+        plain = "DrinkThis"
+        if type != "alcohol"
+            type = "potion"
+        endif
+    elseif fn == "mark"
+        plain = "MarkMe"
+    elseif fn == "brand"
+        plain = "BrandMe"
+    elseif fn == "wearall"
+        plain = "WearAll"
+    elseif fn == "gag"
+        plain = "AddGag"
+    elseif fn == "blindfold"
+        plain = "AddBlindfold"
+    elseif fn == "gagblind"
+        plain = "AddGagAndBlindfold"
+    elseif fn == "ungag"
+        plain = "RemoveGag"
+    elseif fn == "unblindfold"
+        plain = "RemoveBlindfold"
+    elseif fn == "ungagblind"
+        plain = "RemoveGagAndBlindfold"
+    endif
+    if plain != ""
+        GateOrderGroup(speaker, keys, OrderEventKind(plain), plain, plain, type, false)
+        return
+    endif
+    if fn == "comfort"
+        ; DOM has no group comfort (DOMAllAbuseMenu leaves index 5 empty): comfort each slave; DOM narrates each.
+        GroupComfort(speaker, type)
+        return
+    endif
     String order = fn
     Bool slavers = false
     if fn == "follow"
@@ -1439,7 +1784,34 @@ Function TM_DoNamedGroup(Actor speaker, DOM_Keys keys, String fn)
     if fn == "strip" || fn == "stripall" || fn == "equip" || fn == "praise" || fn == "scold" || fn == "insult" || fn == "flatter" || fn == "threaten" || fn == "noweapons" || fn == "noarmor"
         kind = ""
     endif
-    GateOrderGroup(speaker, keys, kind, order, order, "", false)
+    GateOrderGroup(speaker, keys, kind, order, order, type, false)
+EndFunction
+
+Function GroupComfort(Actor speaker, String type)
+    if type == ""
+        type = "care"
+    endif
+    if !speaker
+        speaker = Game.GetPlayer()
+    endif
+    DOM_SlaveManager mgr = GetSlaveManager()
+    Actor player = Game.GetPlayer()
+    if !mgr || !mgr.actorAliases
+        return
+    endif
+    int n = mgr.GetMaxActorCount()
+    int i = 0
+    while i < n
+        DOM_Actor slave = mgr.actorAliases[i] as DOM_Actor
+        Actor akRef = None
+        if slave
+            akRef = slave.GetActorRef()
+        endif
+        if akRef && akRef != player && !IsFleeingActor(akRef)
+            slave.StartComfortingWith(speaker, type)
+        endif
+        i += 1
+    endwhile
 EndFunction
 
 Function TM_DoPose(Actor speaker, Actor target, DOM_Actor slave, String typ)
@@ -1766,6 +2138,11 @@ Function TM_DoFollow(Actor speaker, Actor target, String kind, String type)
 EndFunction
 
 Function TM_DoRestrain(Actor speaker, Actor target, String kind, String flag)
+    TM_DoRestrainEx(speaker, target, kind, flag, false, false)
+EndFunction
+
+; Variant setter (hotkey wheel): tie and furniture kinds may also gag and / or blindfold (DOM<Kind>ByIndex).
+Function TM_DoRestrainEx(Actor speaker, Actor target, String kind, String flag, Bool doGag, Bool doBlind)
     DOM_Keys keys = GetKeys()
     if !keys
         Trace("TM_DoRestrain", "d_keys is None")
@@ -1790,7 +2167,7 @@ Function TM_DoRestrain(Actor speaker, Actor target, String kind, String flag)
             ev = "Untie"
         endif
         keys.DOMAllOrderSlaves(ev, "", false)
-        OrderNarration(speaker, None, ev)
+        OrderNarration(speaker, None, GroupOrderDesc(speaker, ev, ""))
         return
     endif
     if IsFleeingActor(target)
@@ -1802,25 +2179,25 @@ Function TM_DoRestrain(Actor speaker, Actor target, String kind, String flag)
         keys.DOMDoUntie(target)
         orderDesc = "be untied"
     elseif kind == "tie"
-        keys.DOMTiedUpByIndex(target, idx, false, false)
+        keys.DOMTiedUpByIndex(target, idx, doGag, doBlind)
         orderDesc = "be tied"
     elseif kind == "chains"
-        keys.DOMChainsByIndex(target, idx, false, false)
+        keys.DOMChainsByIndex(target, idx, doGag, doBlind)
         orderDesc = "be chained"
     elseif kind == "post"
-        keys.DOMPostByIndex(target, idx, false, false)
+        keys.DOMPostByIndex(target, idx, doGag, doBlind)
         orderDesc = "be put on a post"
     elseif kind == "cage"
-        keys.DOMCageByIndex(target, idx, false, false)
+        keys.DOMCageByIndex(target, idx, doGag, doBlind)
         orderDesc = "enter a cage"
     elseif kind == "cross"
-        keys.DOMCrossByIndex(target, idx, false, false)
+        keys.DOMCrossByIndex(target, idx, doGag, doBlind)
         orderDesc = "be put on a cross"
     elseif kind == "pillory"
-        keys.DOMPilloryByIndex(target, idx, false, false)
+        keys.DOMPilloryByIndex(target, idx, doGag, doBlind)
         orderDesc = "be put in a pillory"
     elseif kind == "wheel"
-        keys.DOMWheelByIndex(target, idx, false, false)
+        keys.DOMWheelByIndex(target, idx, doGag, doBlind)
         orderDesc = "be put on a wheel"
     elseif kind == "gag"
         Form gag = None
@@ -1865,8 +2242,15 @@ Function TM_DoRestrain(Actor speaker, Actor target, String kind, String flag)
         keys.DOMDoUnCuff(target)
         orderDesc = "remove cuffs"
     else
-        keys.DOMTiedUpByIndex(target, idx, false, false)
+        keys.DOMTiedUpByIndex(target, idx, doGag, doBlind)
         orderDesc = "be restrained"
+    endif
+    if doGag && doBlind
+        orderDesc += ", gagged and blindfolded"
+    elseif doGag
+        orderDesc += " and gagged"
+    elseif doBlind
+        orderDesc += " and blindfolded"
     endif
     OrderNarration(speaker, target, orderDesc)
 EndFunction
@@ -2750,3 +3134,173 @@ Function TM_DoSack(Actor speaker, Actor target, String kind)
     endif
     OrderNarration(speaker, target, orderDesc)
 EndFunction
+
+;------------------------------------
+; DOM hotkey wheel (Magelight UI view "wheel"; logic in SkyrimNet_DOM_Wheel)
+;------------------------------------
+
+String Property WHEEL_MOD_ID = "SkyrimNet_DOM" AutoReadOnly
+String Property WHEEL_VIEW_NAME = "wheel" AutoReadOnly
+
+Bool wheel_enabled = false
+Int wheel_dx = 0
+Int wheel_vk = 220
+Bool wheel_shift = true
+Int wheel_view = 0
+Bool wheel_open = false
+Actor wheel_open_target = None
+Bool wheel_open_group = false
+
+; Main.ApplyPluginConfig, on every load and dashboard save. Magelight keeps nothing in the save: redo it all.
+Function WheelSetup(Bool enabled, Int vk, Bool shift)
+    if wheel_dx > 0
+        UnregisterForKey(wheel_dx)
+    endif
+    wheel_dx = 0
+    wheel_enabled = false
+    wheel_shift = shift
+    if !enabled
+        Trace("WheelSetup", "wheel off (dom.wheel.enabled)")
+        return
+    endif
+    if Magelight.GetVersion() <= 0
+        Trace("WheelSetup", "Magelight UI not installed; DOM wheel off")
+        return
+    endif
+    if !Magelight.RegisterMod(WHEEL_MOD_ID, "SkyrimNet DOM")
+        Trace("WheelSetup", "Magelight RegisterMod refused: "+Magelight.GetLastError(WHEEL_MOD_ID))
+        return
+    endif
+    wheel_view = Magelight.FindView(WHEEL_MOD_ID, WHEEL_VIEW_NAME)
+    if wheel_view == 0
+        wheel_view = Magelight.CreateView(WHEEL_MOD_ID, WHEEL_VIEW_NAME, "views/wheel/index.html", 0, 0, 0, 0, "popup", "top-left", false, false)
+    endif
+    if wheel_view == 0
+        Trace("WheelSetup", "CreateView failed (Data/Magelight/SkyrimNet_DOM/views/wheel/index.html?): "+Magelight.GetLastError(WHEEL_MOD_ID))
+        return
+    endif
+    Magelight.RegisterListener(wheel_view, "domWheelPick")
+    Magelight.SetHibernate(wheel_view, 120000)
+    RegisterForModEvent("Magelight_JS_domWheelPick", "OnDomWheelPick")
+    RegisterForModEvent("Magelight_UIModeExited", "OnDomWheelUIModeExited")
+    if vk < 1 || vk > 255
+        vk = 220
+    endif
+    wheel_vk = vk
+    wheel_dx = SkyrimNet_SexLab_Utilities.VkToDxScanCode(vk)
+    if wheel_dx <= 0
+        wheel_dx = 43 ; DIK_BACKSLASH
+    endif
+    RegisterForKey(wheel_dx)
+    wheel_enabled = true
+    wheel_open = false
+    Trace("WheelSetup", "view="+wheel_view+" vk="+vk+" dx="+wheel_dx+" shift="+shift)
+EndFunction
+
+; Windows VK of the wheel key: the page closes on it (Ultralight keyCode is the VK).
+Int Function WheelVk()
+    return wheel_vk
+EndFunction
+
+Event OnKeyDown(Int keyCode)
+    if !wheel_enabled || keyCode != wheel_dx
+        return
+    endif
+    Bool shiftHeld = Input.IsKeyPressed(42) || Input.IsKeyPressed(54)
+    if wheel_shift && !shiftHeld
+        return
+    endif
+    if wheel_open
+        ; The page normally takes the key while it holds UI mode; this covers a key that still reaches Papyrus.
+        WheelClose("key")
+        return
+    endif
+    if Utility.IsInMenuMode() || UI.IsTextInputEnabled() || UI.IsMenuOpen("Crafting Menu")
+        return
+    endif
+    if Magelight.IsUIModeActive()
+        return
+    endif
+    WheelOpen()
+EndEvent
+
+Function WheelOpen()
+    Actor player = Game.GetPlayer()
+    ObjectReference ref = Game.GetCurrentCrosshairRef()
+    Actor target = ref as Actor
+    if target == player || (target && target.IsDead())
+        target = None
+    endif
+    String json = SkyrimNet_DOM_Wheel.BuildOpenJson(self, target, ref)
+    if json == ""
+        return
+    endif
+    wheel_open_target = target
+    wheel_open_group = target == None && !(ref as DOM_BurlapSack)
+    Magelight.ShowView(wheel_view, true)
+    if !Magelight.RequestUIMode(wheel_view, true)
+        Trace("WheelOpen", "UI mode refused: "+Magelight.GetLastError(WHEEL_MOD_ID))
+        Magelight.ShowView(wheel_view, false)
+        return
+    endif
+    wheel_open = true
+    Magelight.Call(wheel_view, "domWheelOpen", json)
+    Magelight.PlaySound(wheel_view, "open")
+EndFunction
+
+Function WheelClose(String why)
+    if wheel_view != 0
+        Magelight.ReleaseUIMode(WHEEL_MOD_ID)
+        Magelight.ShowView(wheel_view, false)
+    endif
+    wheel_open = false
+    Trace("WheelClose", why)
+EndFunction
+
+Event OnDomWheelUIModeExited(String eventName, String strArg, Float numArg, Form sender)
+    if wheel_open && (numArg as Int) == wheel_view
+        WheelClose("ui mode exited")
+    endif
+EndEvent
+
+; Page payloads (pipe-separated): close | list|<id>|<arg> | run|<op>|<args...>
+Event OnDomWheelPick(String eventName, String strArg, Float numArg, Form sender)
+    if (numArg as Int) != wheel_view
+        return
+    endif
+    String[] parts = StringUtil.Split(strArg, "|")
+    if !parts || parts.Length == 0
+        return
+    endif
+    String cmd = parts[0]
+    if cmd == "close"
+        Magelight.PlaySound(wheel_view, "close")
+        WheelClose("page")
+        return
+    elseif cmd == "list"
+        String listId = ""
+        String arg = ""
+        if parts.Length > 1
+            listId = parts[1]
+        endif
+        if parts.Length > 2
+            arg = parts[2]
+        endif
+        Magelight.Call(wheel_view, "domWheelList", SkyrimNet_DOM_Wheel.BuildListJson(self, wheel_open_target, listId, arg))
+        return
+    elseif cmd == "run" || cmd == "rung"
+        ; rung: a pick inside a group ring ("all slaves"), also when the wheel opened on one slave.
+        Bool group = wheel_open_group || cmd == "rung"
+        Actor target = wheel_open_target
+        if group
+            target = None
+        endif
+        Magelight.PlaySound(wheel_view, "ok")
+        WheelClose(strArg)
+        WheelBeginDispatch(target, group)
+        SkyrimNet_DOM_Wheel.Dispatch(self, target, group, parts)
+        WheelEndDispatch()
+        return
+    endif
+    Trace("OnDomWheelPick", "unknown payload "+strArg)
+EndEvent

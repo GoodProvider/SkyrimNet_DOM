@@ -12,6 +12,7 @@ namespace {
         }
         switch (a_msg->type) {
             case SKSE::MessagingInterface::kDataLoaded:
+                SkyrimNetDOM::Obedience::InstallDecorator();
                 SkyrimNetDOM::PunishDecision::Install();
                 break;
             case SKSE::MessagingInterface::kPreLoadGame:

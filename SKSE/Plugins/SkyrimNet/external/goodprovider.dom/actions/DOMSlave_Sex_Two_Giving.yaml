@@ -1,7 +1,7 @@
 customCategory: domslave_sexual_activities
 name: DOMSlave_Sex_Two_Giving
 label: by mouth/hand/etc
-description: "Consensual [style] [direction] [method] with [Target]"
+description: "Consensual [style] [direction] [method] with [Target]. Not for cleaning or preparing a cock or pussy: use DOMSlave_Clean_*"
 questEditorId: SkyrimNet_DOM
 scriptName: SkyrimNet_DOM_Actions
 executionFunctionName: StartScene_Consensual_Two
@@ -33,6 +33,11 @@ parameterMapping:
     value: "no_penis"
 eligibilityRules:
   - conditions:
+      - decoratorName: dom_slave_just_reacted
+        arguments:
+          - currentActor
+        comparisonOperator: "<"
+        expectedValue: 1
       - decoratorName: get_faction_rank
         arguments:
           - currentActor

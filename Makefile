@@ -22,5 +22,5 @@ release: check_dll
 	powershell.exe -NoProfile -Command " \
 		python3 ./python_scripts/fomod-info.py -v ${VERSION} -n '${NAME}' -o fomod/info.xml fomod-source/info.xml ; \
 		if (Test-Path '${RELEASE_FILE}') { Remove-Item -Path '${RELEASE_FILE}' -Recurse -Force } ; \
-		7z a '${RELEASE_FILE}' fomod Scripts SkyrimNet_DOM.esp SKSE '-xr!*.pdb' \
+		7z a '${RELEASE_FILE}' fomod Scripts SkyrimNet_DOM.esp SKSE Magelight '-xr!*.pdb' \
 	"

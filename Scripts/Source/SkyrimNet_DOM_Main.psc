@@ -40,6 +40,10 @@ bool Property debug_mode = false Auto
 bool Property punish_decision_enabled = true Auto
 ; After a punishment, judge the slave's reply (learned -> praise reason, defiant -> same punishment reason again)
 bool Property punish_followup_enabled = true Auto
+; DOM hotkey wheel (SkyrimNet_DOM_Wheel, Magelight UI): dom.wheel.enabled / key (VK) / key_shift
+bool Property wheel_enabled = true Auto
+int Property wheel_vk = 220 Auto
+bool Property wheel_shift = true Auto
 
 Event OnInit()
     ; Register for all SexLab events using the framework's RegisterForAllEvents function
@@ -142,6 +146,14 @@ Function ApplyPluginConfig()
     punish_decision_enabled = SkyrimNetApi.GetConfigBool(PLUGIN_CONFIG, "dom.events.punish_decision", true)
     punish_followup_enabled = SkyrimNetApi.GetConfigBool(PLUGIN_CONFIG, "dom.events.punish_followup", true)
 
+    wheel_enabled = SkyrimNetApi.GetConfigBool(PLUGIN_CONFIG, "dom.wheel.enabled", true)
+    wheel_vk = SkyrimNetApi.GetConfigInt(PLUGIN_CONFIG, "dom.wheel.key", 220)
+    wheel_shift = SkyrimNetApi.GetConfigBool(PLUGIN_CONFIG, "dom.wheel.key_shift", true)
+    SkyrimNet_DOM_Menu menu = (self as Quest) as SkyrimNet_DOM_Menu
+    if menu
+        menu.WheelSetup(wheel_enabled, wheel_vk, wheel_shift)
+    endif
+
     SkyrimNet_DOM_Events events = (self as Quest) as SkyrimNet_DOM_Events
     if events
         events.notifications_size = notification_ring
@@ -149,7 +161,7 @@ Function ApplyPluginConfig()
         events.ApplyGestureConfig()
         events.ApplyPunishDecisionConfig()
     endif
-    Trace("ApplyPluginConfig", "ext2:"+ext2_enabled+" ring:"+notification_ring+" ttl:"+short_lived_ttl+" torture_choose_reason:"+torture_choose_reason+" heal_choose_reason:"+heal_choose_reason+" poses:"+pose_events_enabled+" gestures:"+gesture_events_enabled+" gesture_cooldown:"+gesture_cooldown+" gesture_debug:"+gesture_debug+" show_enjoyment:"+show_enjoyment+" debug_mode:"+debug_mode)
+    Trace("ApplyPluginConfig", "ext2:"+ext2_enabled+" ring:"+notification_ring+" ttl:"+short_lived_ttl+" torture_choose_reason:"+torture_choose_reason+" heal_choose_reason:"+heal_choose_reason+" poses:"+pose_events_enabled+" gestures:"+gesture_events_enabled+" gesture_cooldown:"+gesture_cooldown+" gesture_debug:"+gesture_debug+" show_enjoyment:"+show_enjoyment+" debug_mode:"+debug_mode+" wheel:"+wheel_enabled+" vk:"+wheel_vk+" shift:"+wheel_shift)
 EndFunction
 
 Event OnPluginConfigSaved(string eventName, string strArg, float numArg, Form sender)

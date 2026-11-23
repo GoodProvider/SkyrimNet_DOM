@@ -28,7 +28,8 @@ EndFunction
 ; rollObedience=false: LLM actions already decided the slave obeys; skip DOM WillObey.
 ; narrate=false: the LLM picked this action itself. "{superior} orders {slave}" would be false, and as a DN the slave
 ; must answer it, which makes the LLM pick the same action again.
-Int Function TryOrder(Actor superior, Actor slave, String kind, String actionDesc, Bool rollObedience = true, Bool narrate = true) global
+; It also gets the self-worded obey event (RegisterSelfAction with selfDesc) in place of "{superior} orders {slave}".
+Int Function TryOrder(Actor superior, Actor slave, String kind, String actionDesc, Bool rollObedience = true, Bool narrate = true, String selfDesc = "") global
     if !slave
         return -1
     endif
@@ -71,6 +72,9 @@ Int Function TryOrder(Actor superior, Actor slave, String kind, String actionDes
     if !obeyed
         String refuseMsg = SkyrimNet_DOM_Native.MakeRefuseNarration(superiorName, slaveName, actionDesc)
         DirectNarration(refuseMsg, slave, superior)
+        if narrate
+            SkyrimNet_DOM_Native.ArmReacted(slave, REACTED_MS())
+        endif
         RegisterRefusePunishment(superior, slave, actionDesc)
         Trace("TryOrder", slaveName+" refused kind="+kind+" "+actionDesc)
         return 0
@@ -78,24 +82,80 @@ Int Function TryOrder(Actor superior, Actor slave, String kind, String actionDes
 
     SkyrimNet_DOM_Actions act = Game.GetFormFromFile(0x800, "SkyrimNet_DOM.esp") as SkyrimNet_DOM_Actions
     if mode == 2
-        String sexMsg = SkyrimNet_DOM_Native.MakeSexOrderEvent(superiorName, slaveName, actionDesc)
-        SkyrimNetApi.RegisterEvent("Order", sexMsg, superior, slave)
-        if act
-            act.RegisterObeyCommand(slave, superior, actionDesc)
+        if !narrate
+            if act
+                act.RegisterSelfAction(slave, superior, selfDesc, actionDesc)
+            endif
+        else
+            String sexMsg = SkyrimNet_DOM_Native.MakeSexOrderEvent(superiorName, slaveName, actionDesc)
+            SkyrimNetApi.RegisterEvent("Order", sexMsg, superior, slave)
+            SkyrimNet_DOM_Native.ArmReacted(slave, REACTED_MS())
+            if act
+                act.RegisterObeyCommand(slave, superior, actionDesc)
+            endif
         endif
         Trace("TryOrder", slaveName+" sex order kind="+kind+" "+actionDesc)
         return 2
     endif
 
     if narrate
-        String obeyMsg = SkyrimNet_DOM_Native.MakeObeyNarration(superiorName, slaveName, actionDesc)
+        ; Order plus outcome in one DN, so the slave's reply follows from what it did (hotkey wheel / overlay).
+        String obeyMsg = SkyrimNet_DOM_Native.MakeObeyNarration(superiorName, slaveName, actionDesc)+" "+slaveName+" obeys."
         ; source=superior so DN attribution matches "{superior} orders {slave}…"
         DirectNarration(obeyMsg, superior, slave)
+        SkyrimNet_DOM_Native.ArmReacted(slave, REACTED_MS())
     endif
+    if act
+        if narrate
+            act.RegisterObeyCommand(slave, superior, actionDesc)
+        else
+            act.RegisterSelfAction(slave, superior, selfDesc, actionDesc)
+        endif
+    endif
+    Trace("TryOrder", slaveName+" obeyed kind="+kind+" "+actionDesc)
+    return 1
+EndFunction
+
+; How long dom_slave_just_reacted stays true after a hotkey/overlay DN: covers the LLM's reply to that DN.
+Int Function REACTED_MS() global
+    return 15000
+EndFunction
+
+; Group orders (one combined DN, written by the caller): TryOrder without its own narration. Rolls, records the refusal
+; punishment reason, arms both windows, and registers obey_command for an obeying slave. Same returns as TryOrder.
+Int Function TryOrderQuiet(Actor superior, Actor slave, String kind, String actionDesc) global
+    if !slave
+        return -1
+    endif
+    if SkyrimNet_DOM_Bath.IsDriven(slave)
+        return 0
+    endif
+    if !NativeReady()
+        return -1
+    endif
+    int mode = SkyrimNet_DOM_Native.KindMode(kind)
+    if mode <= 0
+        return -1
+    endif
+    if !superior
+        superior = Game.GetPlayer()
+    endif
+    if actionDesc == ""
+        actionDesc = kind
+    endif
+    SkyrimNet_DOM_Native.ArmSkip(slave, 4000)
+    SkyrimNet_DOM_Native.ArmReacted(slave, REACTED_MS())
+    if !RollOrder(superior, slave, kind)
+        RegisterRefusePunishment(superior, slave, actionDesc)
+        return 0
+    endif
+    SkyrimNet_DOM_Actions act = Game.GetFormFromFile(0x800, "SkyrimNet_DOM.esp") as SkyrimNet_DOM_Actions
     if act
         act.RegisterObeyCommand(slave, superior, actionDesc)
     endif
-    Trace("TryOrder", slaveName+" obeyed kind="+kind+" "+actionDesc)
+    if mode == 2
+        return 2
+    endif
     return 1
 EndFunction
 

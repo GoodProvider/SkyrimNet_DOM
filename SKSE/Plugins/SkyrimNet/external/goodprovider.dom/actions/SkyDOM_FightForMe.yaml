@@ -4,6 +4,11 @@ description: 'Ordered by {{player.name}} [do_or_not] fight for with the player i
 enabled: true
 eligibilityRules:
   - conditions:
+      - decoratorName: dom_slave_just_reacted
+        arguments:
+          - currentActor
+        comparisonOperator: "<"
+        expectedValue: 1
       - decoratorName: get_faction_rank
         arguments:
           - currentActor

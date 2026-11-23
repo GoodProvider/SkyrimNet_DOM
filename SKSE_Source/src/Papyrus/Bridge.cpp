@@ -30,6 +30,14 @@ namespace SkyrimNetDOM::Papyrus {
             Obedience::ArmSkip(a_slave, ms);
         }
 
+        void ArmReacted(RE::StaticFunctionTag*, RE::Actor* a_slave, std::int32_t a_ms) {
+            Obedience::ArmReacted(a_slave, a_ms > 0 ? static_cast<std::uint32_t>(a_ms) : 15000u);
+        }
+
+        bool JustReacted(RE::StaticFunctionTag*, RE::Actor* a_slave) {
+            return Obedience::JustReacted(a_slave);
+        }
+
         bool ShouldSkipEventNarration(RE::StaticFunctionTag*, RE::Actor* a_slave) {
             return Obedience::ShouldSkip(a_slave);
         }
@@ -107,6 +115,8 @@ namespace SkyrimNetDOM::Papyrus {
         a_vm->RegisterFunction("KindTraining", kScriptName, KindTraining);
         a_vm->RegisterFunction("ArmSkip", kScriptName, ArmSkip);
         a_vm->RegisterFunction("ShouldSkipEventNarration", kScriptName, ShouldSkipEventNarration);
+        a_vm->RegisterFunction("ArmReacted", kScriptName, ArmReacted);
+        a_vm->RegisterFunction("JustReacted", kScriptName, JustReacted);
         a_vm->RegisterFunction("MakeRefuseNarration", kScriptName, MakeRefuseNarration);
         a_vm->RegisterFunction("MakeObeyNarration", kScriptName, MakeObeyNarration);
         a_vm->RegisterFunction("MakeSexOrderEvent", kScriptName, MakeSexOrderEvent);

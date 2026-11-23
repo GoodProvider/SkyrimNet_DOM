@@ -102,3 +102,28 @@ schema:
       description: "Debug: adds a DOMSlaveDebug view to the SkyrimNet_SexLab WebUI (views pulldown). It lists every value DOM tracks for the focused slave (training, love/loyal, personality, mood, orders, arousal, counters, virginity, punishment queue) and lets you change them. Save writes the changed values to the slave and closes the WebUI. Takes effect the next time the overlay opens. Needs the SkyrimNet_SexLab build with actor_form support."
       defaultValue: false
       category: "Debug"
+
+    - name: "Enable DOM wheel"
+      path: "dom.wheel.enabled"
+      type: "bool"
+      description: "A hotkey wheel with every slave option from Diary of Mine, the DOM overlay and SkyrimNet_SexLab. It opens on the actor in the crosshair, or on all your slaves when nothing is there, and pauses the game while open. Each pick tells the LLM what happened in one line. Needs Magelight UI."
+      defaultValue: true
+      category: "Wheel"
+
+    - name: "DOM wheel hotkey"
+      path: "dom.wheel.key"
+      type: "hotkey"
+      description: "Key that opens the DOM wheel. Default is backslash (\\), used with Shift (see below), so the default is | (Shift + \\). Press it again, Esc on the first ring, or right-click on the first ring to close."
+      min: 1
+      max: 255
+      required: false
+      defaultValue: 220
+      category: "Wheel"
+      supportsOverride: false
+
+    - name: "DOM wheel needs Shift"
+      path: "dom.wheel.key_shift"
+      type: "bool"
+      description: "On: the wheel opens only with Shift held (left or right). Keeps it apart from SkyrimNet_SexLab's overlay key, which is also backslash by default; SkyrimNet_SexLab ignores its key while Shift is held."
+      defaultValue: true
+      category: "Wheel"

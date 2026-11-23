@@ -19,6 +19,17 @@ Open the SkyrimNet SexLab overlay hotkey (`\` by default). There is no separate 
 
 Contract: [../../manifest/DOM.md](../../manifest/DOM.md). Requires SkyrimNet_SexLab’s overlay, which runs on Magelight UI 0.30.1+ (SkyrimNet_SexLab 0.37.2+).
 
+## DOM wheel (hotkey)
+
+Press **Shift + \** (the `|` key; dashboard **Wheel** to change or turn off). The wheel opens on the actor in the crosshair: your slave, trainer, slaver, any other NPC or a burlap sack. With nothing in the crosshair it opens on **all slaves**. The game pauses while it is open, and the SexLab overlay is not needed.
+
+- **Click** a panel, or use the **arrow keys** and **Enter**. **Esc** or **right-click** goes back one ring; on the first ring it closes. The wheel key closes it too.
+- A panel with **»** opens a ring. Every option shows its current state in its label (`Respectful: ON`, `Posing: dance`, `Punish (3 reasons)`).
+- **Setter rings** (Punish, Praise, restrain variants, Sex) only set values; the centre **▶ Start** runs them.
+- **Sex** uses SkyrimNet_SexLab's intent (intent, with, victim, method, direction, style, setting, tags). Casts over 2 actors, Devious Devices bondage and DOM Info / Debug open the SkyrimNet_SexLab overlay.
+- Each pick tells the AI what happened in one line, order and outcome together (`Bob orders Mary to kneel. Mary obeys.`; for all slaves: `Bob orders his slaves to kneel. Mary obeys. Sue refuses.`). For about 15 seconds after that, the AI can't make the slave repeat the same action.
+- Gamepad (Magelight UI 1.6+: A picks, B goes back, stick or d-pad moves) and VR are built in but not tested yet. Leash stays in SkyrimNet_Leashed.
+
 ## What it does
 
 - Converts most DOM activity into Direct Narration or SkyrimNet events

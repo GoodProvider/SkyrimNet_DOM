@@ -40,6 +40,8 @@ Two-person consensual sex is split into siblings (copy the matching one):
 | `DOMSlave_Sex_Two_Fucking.yaml` | `DOMSlave_Sex_Two_Fucking` | `""` | Maps `style`; methods `pussy\|mouth\|ass` |
 | `DOMSlave_Sex_Two_Giving.yaml` | `DOMSlave_Sex_Two_Giving` | `"no_penis"` | Maps `style`; oral/handjob-style methods |
 
+`DOMSlave_Clean_Cock.yaml` / `DOMSlave_Clean_Pussy.yaml` (static `part`: `cock` / `pussy`; priority 9) start a clean/prepare scene via `SkyrimNet_DOM_Actions.CleanScene` → SexLab `CleanScene`. Copy one for a new clean part.
+
 There is no monolithic `DOMSlave_sex_start_2.yaml`.
 
 ## Key fields
@@ -79,7 +81,7 @@ Orders that tell a slave to **do** something go through `DOMOrder_Execute` (DomO
 
 Common execute functions:
 
-- `DOMOrder_Execute` — gated `DOM_Keys` wrapper (`op`: `entertain` / `action` / `follow` / `stand` / `display`)
+- `DOMOrder_Execute` — gated `DOM_Keys` wrapper (`op`: `entertain` / `action` / `follow` / `stand` / `display`). Optional static `selfDesc`: third-person phrase for the event when the LLM picks the action itself (`strikes a cute pose` → `{slave} strikes a cute pose.`). Without it the event reads `{slave} chooses to {actionDesc}.` Only menu orders say `{player} orders {slave} to {actionDesc}`
 - `StartScene_Consensual_Two` / `StartScene_Nonconsensual_Two`
 - `StartScene_masturbate` / `StopScene_Masturbate`
 - `UndressDress_Execute` / `Dress_Execute`
@@ -134,6 +136,22 @@ Most movement / pose / sex / punish actions also require the speaker is free:
 Category parents (`SkyDOM_Be_Told.yaml`, `SkyDOM_Pose.yaml`, `DOMSLAVE_Sexual_Activities.yaml`, …) often define the shared lock stack — keep children aligned.
 
 Tighten rules for scene actions; keep social `Be_` rules lighter when appropriate. Any uncategorized action a slave could pick mid-scene needs the SexLab, OStim and scene-lock checks: `DOMSlave_ActRespectful` once lacked them and displaced the slave's reactions to sex.
+
+### Echo guard (`dom_slave_just_reacted`)
+
+Every action with eligibility rules starts with this condition:
+
+```yaml
+      - decoratorName: dom_slave_just_reacted
+        arguments:
+          - currentActor
+        comparisonOperator: "<"
+        expectedValue: 1
+```
+
+`SkyrimNet_DOM.dll` registers the decorator. It returns `1` for 15 s after a hotkey-wheel or overlay order already told the LLM what the slave did (`TryOrder`, `OrderNarration`, group orders), so the LLM can't pick the same action again in its reply. Otherwise it returns `0`. Add it to every new action. Without the DLL the decorator is missing and the action is never eligible.
+
+Don't compare it with `expectedValue: false`. A SkyrimNet PublicAPI decorator always returns a string, and the string `"false"` never matches a YAML bool, so no DOM action would ever be eligible. Use numbers (`0`/`1`) with `<`, `>=` or `==`.
 
 ### Papyrus eligibility helpers
 
