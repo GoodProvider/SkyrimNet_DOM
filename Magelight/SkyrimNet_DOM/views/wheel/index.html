@@ -934,6 +934,9 @@
     let data;
     try { data = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { return; }
     ctx = data || {};
+    // Papyrus string values arrive in the string pool's casing ("slave" -> "Slave"; KNOWLEDGEBASE "pool recases values").
+    ctx.kind = String(ctx.kind || 'group').toLowerCase();
+    if (ctx.state && typeof ctx.state.behaviour === 'string') ctx.state.behaviour = ctx.state.behaviour.toLowerCase();
     Object.keys(lists).forEach(k => delete lists[k]);
     stack = [{ id: 'root', args: {}, g: ctx.kind === 'group' }];
     hot = -1;
