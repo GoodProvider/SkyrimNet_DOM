@@ -55,6 +55,8 @@ On Setup, Events enables DOM external Ext / Ext1 / **Ext3** via **`DOM_API.SetSe
 
 `HookAnimationStart` / `HookAnimationEnd` keep scene state in sync with SkyrimNet_SexLab. Scene **starts** from YAML go through [actions.md](actions.md) → `SkyrimNet_DOM_Actions` → SexLab scene helpers, not through these ModEvents.
 
+A cuddle / comfort / affection / hug scene (SexLab `Scene.intent` or animation tags) gives each DOM slave in it care comfort once per thread (`ComfortSceneSlaves`, setting `dom.comfort.cuddle`). It is checked at `HookAnimationStart` and at SkyrimNet_SexLab's `SkyrimNet_SexLab_AnimationChanged`, which covers the in-thread "Cuddle after sex" switch.
+
 ## Tips
 
 - Prefer changing handlers or DN text in `SkyrimNet_DOM_Events` over editing Diary of Mine.

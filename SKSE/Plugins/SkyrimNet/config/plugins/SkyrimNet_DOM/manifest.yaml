@@ -89,6 +89,13 @@ schema:
       defaultValue: true
       category: "Praise"
 
+    - name: "Cuddles comfort slaves"
+      path: "dom.comfort.cuddle"
+      type: "bool"
+      description: "A SkyrimNet_SexLab cuddle, comfort, affection or hug scene comforts each DOM slave in it (DOM care comfort from the player, else the first partner who is not a slave; once per scene). The slave may still reject it. A cuddle with only slaves in it comforts no one."
+      defaultValue: true
+      category: "Praise"
+
     - name: "Show enjoyment"
       path: "dom.info.show_enjoyment"
       type: "bool"

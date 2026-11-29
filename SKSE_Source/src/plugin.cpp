@@ -30,6 +30,7 @@ namespace {
 SKSEPluginLoad(const SKSE::LoadInterface* a_skse) {
     SKSE::Init(a_skse);
     spdlog::set_level(spdlog::level::info);
+    spdlog::flush_on(spdlog::level::info);  // keep every line when the game is killed (wheel stuck-open repro)
 
     SKSE::log::info("{} loading", SKSE::PluginDeclaration::GetSingleton()->GetName());
 

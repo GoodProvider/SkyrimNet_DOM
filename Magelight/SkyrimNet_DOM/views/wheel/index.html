@@ -111,9 +111,18 @@
         window.magelight.send('domWheelPick', payload);
       } else if (typeof window.domWheelPick === 'function') {
         window.domWheelPick(payload);
+      } else {
+        console.warn('[domWheel] send: no host bridge for ' + payload);
       }
-    } catch (e) { /* host gone */ }
+    } catch (e) { console.error('[domWheel] send threw for ' + payload + ': ' + (e && e.message)); }
   }
+  // Diagnostics (checkpoint-06, wheel stuck open with no ring): page console (Magelight.json "consoleLog": "all")
+  // and a dbg| payload Papyrus writes to SkyrimNet_DOM.log. Each layer can then be seen to receive or drop it.
+  function dbg(msg) {
+    try { console.log('[domWheel] ' + msg); } catch (e) {}
+    send('dbg|' + String(msg).slice(0, 400));
+  }
+  window.addEventListener('error', e => dbg('window.onerror ' + (e && e.message) + ' @' + (e && e.lineno)));
   function enc(parts) { return parts.map(p => (p === undefined || p === null || p === '') ? '~' : String(p).replace(/\|/g, '/')).join('|'); }
   function captureEscape() {
     try { if (window.magelight && window.magelight.send) window.magelight.send('__escapecapture', '1'); } catch (e) {}
@@ -143,6 +152,21 @@
     return out;
   }
   const CUFFS = [['Cuffs back', 0], ['Cuffs front', 1], ['Cuffs crossed', 2], ['Cuffs boxtied', 3]];
+  // [slot, label (TM_DoPose orderDesc), named pose type, group order event, DOM poseId (SetPose rank)]
+  const POSES = [
+    ['L1', 'Pose on a chair', 'chair', 'DoChair', 30], ['L2', 'Hold a light', 'light', 'DoLight', 99],
+    ['L3', 'Hold flowers', 'flowers', 'DoFlowers', 21], ['L4', 'Serve drinks', 'drinks', 'DoDrinks', 20],
+    ['L5', 'Pose cute', 'cute', 'DoCute', 102], ['L6', 'Dance', 'dance', 'DoDance', 100],
+    ['L7', 'Play music', 'music', 'DoMusic', 101], ['R1', 'Pose submissive', 'submissive', 'DoSubmissive', 113],
+    ['R2', 'Present ass', 'ass', 'DoAssPresentation', 111], ['R3', 'Present breasts', 'breasts', 'DoBreastPresentation', 110],
+    ['R4', 'Present pussy', 'pussy', 'DoPussyPresentation', 112]
+  ];
+  const POSE_EXTRA = { 10: 'Attentive', 103: 'Exercise', 104: 'Cleaning', 105: 'Holding a pose' };
+  function poseLabel(id) {
+    const p = POSES.find(x => x[4] === id);
+    return p ? p[1] : (POSE_EXTRA[id] || 'Posing');
+  }
+  const posing = () => typeof S().poseId === 'number' && S().poseId >= 0;
 
   // ---------- rings ----------
   const RINGS = {
@@ -168,7 +192,7 @@
         L1: sub('Abuse', 'abuse'),
         L2: sub('Status', 'status'),
         L3: trainer ? sub('Management', 'management') : sub('Order', 'order'),
-        L4: sub(s.pose ? 'Posing: ' + s.pose : 'Pose', 'pose'),
+        L4: sub(posing() ? 'Posing: ' + poseLabel(s.poseId) : 'Pose', 'pose'),
         L5: trainer ? sub('Trainees', 'trainees') : sub(s.restrained ? 'Restrained: ' + s.restrained : 'Restrain', 'restrain'),
         L6: sub('Clothes', 'clothes'),
         L7: sub('Sex', 'sex', { preset: 'sex' }),
@@ -499,25 +523,18 @@
       ? slots({ T: off('Masturbating'), L4: act('Stop', 'masturbate', 'stop'), R4: act('Harder', 'masturbate', 'harder') })
       : slots({ L4: act('Standing', 'masturbate', 'standing'), T: act('Kneeling', 'masturbate', 'kneeling'), R4: act('Laying', 'masturbate', 'laying') }),
     pose: () => {
-      if (inGroup()) {
-        return slots({
-          L1: act('Chair', 'order', 'DoChair', '', 'slaves'), L2: act('Light', 'order', 'DoLight', '', 'slaves'),
-          L3: act('Flowers', 'order', 'DoFlowers', '', 'slaves'), L4: act('Drinks', 'order', 'DoDrinks', '', 'slaves'),
-          L5: act('Cute', 'order', 'DoCute', '', 'slaves'), L6: act('Dance', 'order', 'DoDance', '', 'slaves'),
-          L7: act('Music', 'order', 'DoMusic', '', 'slaves'), R1: act('Submissive', 'order', 'DoSubmissive', '', 'slaves'),
-          R2: act('Ass', 'order', 'DoAssPresentation', '', 'slaves'), R3: act('Breasts', 'order', 'DoBreastPresentation', '', 'slaves'),
-          R4: act('Pussy', 'order', 'DoPussyPresentation', '', 'slaves'), R5: act('Display', 'named', 'display'),
-          R6: act('Kneel', 'named', 'kneel'), R7: act('Stand at attention', 'named', 'attention')
-        });
-      }
-      const p = (l, t) => act(l, 'named', 'pose', t);
-      return slots({
-        T: S().pose ? act('Posing: ' + S().pose + ' (stop)', 'named', 'stand') : null,
-        L1: p('Chair', 'chair'), L2: p('Light', 'light'), L3: p('Flowers', 'flowers'), L4: p('Drinks', 'drinks'),
-        L5: p('Cute', 'cute'), L6: p('Dance', 'dance'), L7: p('Music', 'music'), R1: p('Submissive', 'submissive'),
-        R2: p('Ass', 'ass'), R3: p('Breasts', 'breasts'), R4: p('Pussy', 'pussy'),
+      const g = inGroup();
+      const map = {
+        T: !g && posing() ? act('Stop: ' + poseLabel(S().poseId), 'named', 'stand') : null,
         R5: act('Display', 'named', 'display'), R6: act('Kneel', 'named', 'kneel'), R7: act('Stand at attention', 'named', 'attention')
+      };
+      // poseOff: types whose DOM idles are all missing from this slave's behavior graph (SkyrimNet_DOM_PoseIdles).
+      const offTypes = (Array.isArray(S().poseOff) ? S().poseOff : []).map(t => String(t).toLowerCase());
+      POSES.forEach(([slot, label, type, ev]) => {
+        if (g) map[slot] = act(label, 'order', ev, '', 'slaves');
+        else map[slot] = offTypes.includes(type) ? off(label + ' (no idle)') : act(label, 'named', 'pose', type);
       });
+      return slots(map);
     },
     restrain: () => {
       const s = S();
@@ -810,6 +827,7 @@
     render();
   }
   function close() {
+    dbg('close() ctx=' + !!ctx);
     document.getElementById('wrap').classList.add('hidden');
     ctx = null;
     stack = [];
@@ -917,6 +935,7 @@
     if (best >= 0) setHot(best);
   }
   document.addEventListener('keydown', e => {
+    dbg('keydown ' + e.keyCode + ' ctx=' + !!ctx + ' depth=' + stack.length);
     if (!ctx) return;
     const k = e.keyCode;
     if (k === 27) { e.preventDefault(); back(); return; }                       // Esc / gamepad B
@@ -931,8 +950,10 @@
 
   // ---------- host entry points ----------
   window.domWheelOpen = function (json) {
+    dbg('open entry type=' + typeof json + ' len=' + (json && json.length) + ' head=' + String(json).slice(0, 300));
     let data;
-    try { data = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { return; }
+    try { data = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { dbg('open parse FAILED ' + (e && e.message)); return; }
+    dbg('open parsed kind=' + (data && data.kind));
     ctx = data || {};
     // Papyrus string values arrive in the string pool's casing ("slave" -> "Slave"; KNOWLEDGEBASE "pool recases values").
     ctx.kind = String(ctx.kind || 'group').toLowerCase();
@@ -942,7 +963,16 @@
     hot = -1;
     captureEscape();
     document.getElementById('wrap').classList.remove('hidden');
-    render();
+    try {
+      render();
+    } catch (e) {
+      dbg('open render THREW ' + (e && e.message));
+      throw e;
+    }
+    const w = document.getElementById('wrap');
+    const r = w.getBoundingClientRect();
+    dbg('open render done slots=' + document.querySelectorAll('#slots .slot').length + ' wrapHidden=' + w.classList.contains('hidden') +
+      ' rect=' + Math.round(r.width) + 'x' + Math.round(r.height) + ' view=' + window.innerWidth + 'x' + window.innerHeight);
   };
   window.domWheelList = function (json) {
     let data;
@@ -952,6 +982,7 @@
     render();
   };
   captureEscape();
+  dbg('page loaded (Escape captured)');
 })();
 </script>
 </body>

@@ -105,14 +105,14 @@ String Function StateJson(SkyrimNet_DOM_Menu menu, Actor target, DOM_Actor da) g
     s += ",\"armor\":" + B(mind.should_wear_armor)
     s += ",\"walk4\":" + B(mind.should_walk_on_four)
     s += ",\"behaviour\":" + Q(da.behaviour)
-    String pose = ""
+    ; DOM poseId (SetPose rank, 20 = serve drinks); GetPose() is an anim event name, not a label.
+    Int poseId = -1
     if da.is_behaviour_pose
-        pose = da.GetPose()
-        if pose == ""
-            pose = "posing"
-        endif
+        poseId = da.poseId
     endif
-    s += ",\"pose\":" + Q(pose)
+    s += ",\"poseId\":" + poseId
+    ; Pose types whose DOM idles are all missing from this slave's behavior graph (greyed out on the wheel).
+    s += ",\"poseOff\":" + SkyrimNet_DOM_PoseIdles.PoseOffJson(target, da)
     s += ",\"masturbating\":" + B(da.is_behaviour_masturbate)
     s += ",\"restrained\":" + Q(menu.RestrainedLabel(da))
     s += ",\"tied\":" + B(da.IsTied())

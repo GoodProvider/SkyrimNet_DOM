@@ -191,6 +191,8 @@ Function Register_Events(Quest DOM01)
     ; ----------------------------------
     RegisterForModEvent("HookAnimationStart", "SexLab_AnimationStart")
     RegisterForModEvent("HookAnimationEnd", "SexLab_AnimationEnd")
+    ; In-thread animation switch (last-stage "Cuddle after sex"): HookAnimationStart does not fire again.
+    RegisterForModEvent("SkyrimNet_SexLab_AnimationChanged", "OnSexLabAnimationChanged")
 
     Register_Gestures()
     Register_PunishDecision()
@@ -324,6 +326,8 @@ Function CheckPoseChange(DOM_Actor domActor, bool narrate)
     if mind == None || !mind.is_player_slave
         return
     endif
+    ; DOM may pick an idle the graph lacks (GS Poses not installed): swap it for one it has.
+    SkyrimNet_DOM_PoseIdles.FixMissingIdle(domActor, slave)
     int pose_id = domActor.poseId
     if StorageUtil.GetIntValue(slave, pose_last_key, -1) == pose_id
         return
@@ -695,6 +699,12 @@ Event OnNotificationSent(Form akRef, String notificationType, bool is_player_sla
     ; Melt/climax only — do not match bare "orgasm" (player-orgasm tease, orgasm-control HUD).
     ; Runs before the DomObedience skip window so a gated order cannot swallow melt.
     if IsDomMeltOrgasm(description)
+        ; DOM rolls its melt for the player / masters too ("Bob's brain melts"). Only slaves melt; a non-slave keeps
+        ; SkyrimNet_SexLab's normal orgasm narration, so drop the text (no OrgasmCustom, no notification).
+        if !SkyrimNet_DOM_API.IsDOMSlave(slave)
+            Trace("OnNotificationSent", slave_name+" not a slave, melt dropped: "+description)
+            return
+        endif
         Trace("OnNotificationSent", slave_name+" melt orgasm: "+description)
         if handler
             handler.DOMSlave_Orgasmed(slave, description)
@@ -1046,6 +1056,9 @@ Event OnBehaviourChange(Form akRef, String type)
     else
         msg = "is "+SkyrimNet_DOM_Decorators.BehaviourToString(type)
     endif 
+    if current == "Pose" && type != "Pose"
+        SkyrimNet_DOM_PoseIdles.StopOffset(slave, current+"->"+type)
+    endif
     String name_msg = Actor_name(slave)+" "+msg
     Trace("OnBehaviourChange",current+"->"+type+" "+name_msg)
     if msg != "" && !OnNotifcationSkip(name_msg, slave)
@@ -1402,8 +1415,13 @@ Event OnComforted(Form akRef, String type, Bool isObedient)
     String name = slave.GetDisplayName()
     String msg = player.GetDisplayName()
     Bool pretending = False
-    if type == "sex" 
+    ; ComfortSceneSlaves marks a SexLab cuddle / comfort scene (DOM only knows "care").
+    String how = StorageUtil.GetStringValue(slave, COMFORT_HOW_KEY(), "")
+    StorageUtil.UnsetStringValue(slave, COMFORT_HOW_KEY())
+    if type == "sex"
         msg += " tries to comfort "+name+" with loving sex"
+    elseif type == "care" && how == "cuddle"
+        msg += " comforts "+name+" by cuddling"
     elseif type == "care"
         msg += " tries to comfort "+name+" with a warm hug"
     elseif type == "insult" || type == "threat"
@@ -1657,8 +1675,164 @@ Event SexLab_AnimationStart(int ThreadID, bool HasPlayer)
             Trace("SexLab_AnimationStart","ThreadID: "+ThreadID+" Actor: "+actors[i].GetDisplayName()+" IsActorActive: "+isACtive+" canIdle: "+canIdle)
         endif 
         i -= 1
-    endwhile 
-EndEvent 
+    endwhile
+    if HasPlayer
+        StartRapeReason(Thread, actors)
+    endif
+    ComfortSceneSlaves(Thread, "SexLab_AnimationStart")
+EndEvent
+
+; SkyrimNet_SexLab Scene.QueueAnimationChangeStage: the thread switched animation (e.g. last-stage cuddle after sex).
+Event OnSexLabAnimationChanged(int ThreadID)
+    if sexlab_main == None || sexlab_main.sexlab == None
+        return
+    endif
+    sslThreadController Thread = sexlab_main.sexlab.GetController(ThreadID)
+    if Thread == None
+        Trace("OnSexLabAnimationChanged", "Thread is None for ThreadID: "+ThreadID)
+        return
+    endif
+    ComfortSceneSlaves(Thread, "OnSexLabAnimationChanged")
+EndEvent
+
+String Function CUDDLE_TID_KEY() global
+    return "skyrimnet_dom.cuddle_tid"
+EndFunction
+
+String Function COMFORT_HOW_KEY() global
+    return "skyrimnet_dom.comfort_how"
+EndFunction
+
+; A SkyrimNet_SexLab cuddle / comfort / affection / hug scene: by SexLab scene intent (YAML actions, last-stage
+; cuddle, Scene Creator) or, as a fallback, by the current animation's tags.
+Bool Function IsComfortScene(sslThreadController Thread)
+    String intent = ""
+    SkyrimNet_SexLab_Scene_Manager sm = Game.GetFormFromFile(0x800, "SkyrimNet_SexLab.esp") as SkyrimNet_SexLab_Scene_Manager
+    if sm
+        SkyrimNet_SexLab_Scene sc = sm.GetSceneByThread(Thread, true, false)
+        if sc
+            intent = sc.intent
+        endif
+    endif
+    String tags = ""
+    if Thread.Animation
+        tags = PapyrusUtil.StringJoin(Thread.Animation.GetTags(), ",")
+    endif
+    Bool byIntent = intent != "" && (StringUtil.Find(intent, "cuddl") >= 0 || StringUtil.Find(intent, "comfort") >= 0 \
+        || StringUtil.Find(intent, "affection") >= 0 || StringUtil.Find(intent, "hug") >= 0)
+    Bool byTag = false
+    if !byIntent && tags != ""
+        byTag = SkyrimNet_SexLab_AnimDb.AnimDb_CsvHasTag(tags, "cuddling") || SkyrimNet_SexLab_AnimDb.AnimDb_CsvHasTag(tags, "cuddle") \
+            || SkyrimNet_SexLab_AnimDb.AnimDb_CsvHasTag(tags, "hug")
+    endif
+    Trace("IsComfortScene", "tid:"+Thread.tid+" intent:"+intent+" tags:"+tags+" byIntent:"+byIntent+" byTag:"+byTag)
+    return byIntent || byTag
+EndFunction
+
+; Each DOM slave in a comfort scene gets DOM care comfort (ComfortCareNoHug) from the player, else the first
+; non-slave partner. Once per slave per thread (StorageUtil cuddle_tid, cleared at HookAnimationEnd). A slave-only
+; cuddle comforts no one. dom.comfort.cuddle off: nothing.
+Function ComfortSceneSlaves(sslThreadController Thread, String fn)
+    if Thread == None || main == None || main.d_core == None || !main.cuddle_comfort
+        return
+    endif
+    Actor[] actors = Thread.Positions
+    if !actors || actors.Length < 2
+        return
+    endif
+    ; Cheap pre-check: no slave in the scene, no need to read intent / tags.
+    Bool anySlave = false
+    int i = 0
+    while i < actors.Length && !anySlave
+        anySlave = actors[i] && SkyrimNet_DOM_API.IsDOMSlave(actors[i])
+        i += 1
+    endwhile
+    if !anySlave || !IsComfortScene(Thread)
+        return
+    endif
+    Actor comforter = None
+    if actors.Find(player) >= 0 && !SkyrimNet_DOM_API.IsDOMSlave(player)
+        comforter = player
+    else
+        i = 0
+        while i < actors.Length && comforter == None
+            if actors[i] && !SkyrimNet_DOM_API.IsDOMSlave(actors[i])
+                comforter = actors[i]
+            endif
+            i += 1
+        endwhile
+    endif
+    if comforter == None
+        Trace(fn, "comfort scene tid:"+Thread.tid+" has no non-slave comforter")
+        return
+    endif
+    int mark = Thread.tid + 1
+    i = 0
+    while i < actors.Length
+        Actor a = actors[i]
+        if a && a != comforter && SkyrimNet_DOM_API.IsDOMSlave(a)
+            if StorageUtil.GetIntValue(a, CUDDLE_TID_KEY(), 0) == mark
+                Trace(fn, a.GetDisplayName()+" already comforted in tid:"+Thread.tid)
+            else
+                DOM_Actor slave = SkyrimNet_DOM_API.GetSlave("SkyrimNet_DOM_Events", fn, a)
+                if slave && slave.mind
+                    StorageUtil.SetIntValue(a, CUDDLE_TID_KEY(), mark)
+                    if comforter == player ; only the player path sends DOMOnComforted (OnComforted reads this)
+                        StorageUtil.SetStringValue(a, COMFORT_HOW_KEY(), "cuddle")
+                    endif
+                    Trace(fn, comforter.GetDisplayName()+" comforts "+a.GetDisplayName()+" in tid:"+Thread.tid)
+                    ComfortCareNoHug(comforter, slave, a)
+                endif
+            endif
+        endif
+        i += 1
+    endwhile
+EndFunction
+
+; The player rapes a slave in a scene DOM did not start (SkyrimNet_SexLab scene creator / overlay): ask why, like
+; torture (dom.punish.torture_choose_reason). Skipped when the reason is already known: SkyrimNet_SexLab's Punish panel
+; reason, the overlay's DOM rape order (TM_PunishRapeRecord, last 60 s), or DOM's own running punishment.
+Function StartRapeReason(sslThreadController Thread, Actor[] actors)
+    if main == None || !main.torture_choose_reason || actors.Find(player) < 0
+        return
+    endif
+    Actor[] victims = Thread.Victims
+    if !victims || victims.Length == 0 || victims.Find(player) >= 0
+        return
+    endif
+    int i = 0
+    while i < victims.Length
+        Actor slave = victims[i]
+        if slave && slave != player && SkyrimNet_DOM_API.IsDOMSlave(slave)
+            DOM_Actor da = main.d_api.GetDomActor(slave)
+            DOM_Mind mind = None
+            if da
+                mind = da.mind
+            endif
+            float stamp = StorageUtil.GetFloatValue(slave, SkyrimNet_DOM_Menu.RapeRecordKey(), -1000.0)
+            float now = Utility.GetCurrentRealTime()
+            String panel = SkyrimNet_DOM_API.TakePanelReason(slave)
+            if mind == None
+                Trace("StartRapeReason", slave.GetDisplayName()+" has no DOM mind")
+            elseif panel != ""
+                Trace("StartRapeReason", slave.GetDisplayName()+" panel reason: "+panel)
+                SkyrimNet_DOM_API.ApplyRapeReason(player, slave, panel)
+            elseif now >= stamp && now - stamp < 60.0
+                Trace("StartRapeReason", slave.GetDisplayName()+" DOM rape order already named the reason")
+            elseif mind.current_punishment_reason > 0
+                Trace("StartRapeReason", slave.GetDisplayName()+" DOM punishment already has reason "+mind.current_punishment_reason_name)
+            else
+                SkyrimNet_DOM_Menu menu = (self as Quest) as SkyrimNet_DOM_Menu
+                if menu
+                    Trace("StartRapeReason", slave.GetDisplayName()+" asking the player")
+                    menu.OpenRapeReasonList(player, slave, SkyrimNet_DOM_API.OpenPunishReasons(slave))
+                    return
+                endif
+            endif
+        endif
+        i += 1
+    endwhile
+EndFunction 
 
 Event SexLab_AnimationEnd(int ThreadID, bool HasPlayer)
     if sexlab_main == None || sexlab_main.sexlab == None
@@ -1680,6 +1854,9 @@ Event SexLab_AnimationEnd(int ThreadID, bool HasPlayer)
     int i = actors.length - 1
     while 0 <= i
         Thread.DisableOrgasm(actors[i], false)
+        if actors[i]
+            StorageUtil.UnsetIntValue(actors[i], CUDDLE_TID_KEY())
+        endif
         i -= 1
     endwhile
 EndEvent

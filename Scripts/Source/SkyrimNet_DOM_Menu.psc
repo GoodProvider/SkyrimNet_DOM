@@ -2369,6 +2369,8 @@ Function TM_PunishRapeRecord(Actor speaker, Actor target, String reason)
         Trace("TM_PunishRapeRecord", "missing target")
         return
     endif
+    ; The overlay picked the reason already: the scene it starts next must not ask again (Events.StartRapeReason).
+    StorageUtil.SetFloatValue(target, RapeRecordKey(), Utility.GetCurrentRealTime())
     if IsFleeingActor(target)
         return
     endif
@@ -2758,6 +2760,67 @@ Function OpenTortureReasonList(Actor torturer, Actor slave, String[] reasons)
     Trace("OpenTortureReasonList", TargetName(slave) + " reasons=" + reasons.Length + " json(" \
         + StringUtil.GetLength(json) + ")=" + StringUtil.Substring(json, 0, 200))
     SkyrimNet_SexLab_WebUI.Choice_Open(json)
+EndFunction
+
+String Function RapeRecordKey() global
+    return "SkyrimNet_DOM_rape_record_time"
+EndFunction
+
+; Rape of a slave by the player that DOM did not start (SkyrimNet_DOM_Events.StartRapeReason): same list as the torture
+; one (random, bad slave, didnt obey, open reasons, custom, no reason). Close keeps DOM's own end-of-scene pick.
+Function OpenRapeReasonList(Actor rapist, Actor slave, String[] reasons)
+    String slaveId = slave.GetFormID() as String
+    String badSlave = SkyrimNet_DOM_API.REASON_BAD_SLAVE()
+    String disobey = SkyrimNet_DOM_API.REASON_DISOBEY()
+    String opts = RapeReasonChoice("random", slaveId)
+    opts += "," + RapeReasonChoice(badSlave, slaveId)
+    opts += "," + RapeReasonChoice(disobey, slaveId)
+    int i = 0
+    while i < reasons.Length
+        if reasons[i] != badSlave && reasons[i] != disobey
+            opts += "," + RapeReasonChoice(reasons[i], slaveId)
+        endif
+        i += 1
+    endwhile
+    opts += "," + RapeReasonChoice("custom", slaveId)
+    opts += "," + RapeReasonChoice("no reason", slaveId)
+    String json = "{\"title\":" + SkyrimNet_SexLab_Utilities.JsonQuote("rape " + TargetName(slave) + " for") \
+        + ",\"options\":[" + opts + "]}"
+    Trace("OpenRapeReasonList", TargetName(slave) + " reasons=" + reasons.Length + " json(" \
+        + StringUtil.GetLength(json) + ")=" + StringUtil.Substring(json, 0, 200))
+    SkyrimNet_SexLab_WebUI.Choice_Open(json)
+EndFunction
+
+String Function RapeReasonChoice(String reason, String slaveId)
+    return "{\"type\":\"papyrus\",\"label\":" + SkyrimNet_SexLab_Utilities.JsonQuote(reason) \
+        + ",\"plugin\":\"SkyrimNet_DOM.esp\",\"questFormId\":\"0x800\",\"scriptName\":\"SkyrimNet_DOM_Menu\"" \
+        + ",\"executionFunctionName\":\"TM_DoRapeReason\",\"closeWebUI\":1,\"parameterMapping\":[" \
+        + "{\"type\":\"speaker\",\"name\":\"speaker\"}" \
+        + ",{\"type\":\"static\",\"name\":\"reason\",\"value\":" + SkyrimNet_SexLab_Utilities.JsonQuote(reason) + "}" \
+        + ",{\"type\":\"static\",\"name\":\"slaveId\",\"value\":" + SkyrimNet_SexLab_Utilities.JsonQuote(slaveId) + "}]}"
+EndFunction
+
+; custom: UIExtensions text box; empty / cancelled leaves the reason to DOM.
+Function TM_DoRapeReason(Actor speaker, String reason, String slaveId)
+    Actor slave = Game.GetFormEx(slaveId as Int) as Actor
+    if !slave
+        Trace("TM_DoRapeReason", "no slave for id " + slaveId)
+        return
+    endif
+    if !speaker
+        speaker = Game.GetPlayer()
+    endif
+    if reason == "custom"
+        UIExtensions.OpenMenu("UITextEntryMenu")
+        reason = UIExtensions.GetMenuResultString("UITextEntryMenu")
+        Trace("TM_DoRapeReason", "custom: '" + reason + "'")
+        if reason == ""
+            return
+        endif
+    elseif reason == "random" || reason == ""
+        reason = SkyrimNet_DOM_API.RandomOpenReason(slave)
+    endif
+    SkyrimNet_DOM_API.ApplyRapeReason(speaker, slave, reason)
 EndFunction
 
 ; One papyrus option as JSON: speaker (the player) + static reason / slaveId; the list has no focus target.
@@ -3212,59 +3275,84 @@ Event OnKeyDown(Int keyCode)
     endif
     if wheel_open
         ; The page normally takes the key while it holds UI mode; this covers a key that still reaches Papyrus.
+        WLog("key while open")
         WheelClose("key")
         return
     endif
     if Utility.IsInMenuMode() || UI.IsTextInputEnabled() || UI.IsMenuOpen("Crafting Menu")
+        WLog("key ignored: menu mode / text input")
         return
     endif
     if Magelight.IsUIModeActive()
+        WLog("key ignored: Magelight UI mode held by view " + Magelight.GetUIModeView())
         return
     endif
     WheelOpen()
 EndEvent
 
+; Wheel open/close diagnostics into SkyrimNet_DOM.log (flushed per line): checkpoints/2026-11-19-wheel checkpoint-06,
+; the wheel that stayed open with no ring and ignored Esc.
+Function WLog(String msg)
+    SkyrimNet_DOM_Native.Log("Wheel " + msg)
+EndFunction
+
 Function WheelOpen()
     Actor player = Game.GetPlayer()
     ObjectReference ref = Game.GetCurrentCrosshairRef()
     Actor target = ref as Actor
+    String refInfo = "none"
+    if ref
+        refInfo = "" + ref.GetFormID() + " base=" + ref.GetBaseObject().GetFormID() + " type=" + ref.GetBaseObject().GetType() + " name=" + ref.GetDisplayName()
+    endif
+    WLog("open key ref=" + refInfo)
     if target == player || (target && target.IsDead())
         target = None
     endif
     String json = SkyrimNet_DOM_Wheel.BuildOpenJson(self, target, ref)
+    WLog("json built len=" + StringUtil.GetLength(json) + " target=" + SkyrimNet_SexLab_Utilities.GetDisplayName(target))
     if json == ""
         return
     endif
     wheel_open_target = target
     wheel_open_group = target == None && !(ref as DOM_BurlapSack)
+    WLog("ShowView(true) before view=" + wheel_view)
     Magelight.ShowView(wheel_view, true)
-    if !Magelight.RequestUIMode(wheel_view, true)
+    WLog("ShowView(true) after visible=" + Magelight.IsVisible(wheel_view))
+    Bool granted = Magelight.RequestUIMode(wheel_view, true)
+    WLog("RequestUIMode=" + granted + " uiModeView=" + Magelight.GetUIModeView())
+    if !granted
         Trace("WheelOpen", "UI mode refused: "+Magelight.GetLastError(WHEEL_MOD_ID))
         Magelight.ShowView(wheel_view, false)
         return
     endif
     wheel_open = true
+    WLog("Call domWheelOpen before group=" + wheel_open_group)
     Magelight.Call(wheel_view, "domWheelOpen", json)
+    WLog("Call domWheelOpen after visible=" + Magelight.IsVisible(wheel_view) + " uiModeView=" + Magelight.GetUIModeView())
     Magelight.PlaySound(wheel_view, "open")
 EndFunction
 
 Function WheelClose(String why)
+    WLog("close begin why=" + why)
     if wheel_view != 0
         Magelight.ReleaseUIMode(WHEEL_MOD_ID)
         Magelight.ShowView(wheel_view, false)
     endif
     wheel_open = false
     Trace("WheelClose", why)
+    WLog("close end uiModeView=" + Magelight.GetUIModeView())
 EndFunction
 
 Event OnDomWheelUIModeExited(String eventName, String strArg, Float numArg, Form sender)
+    WLog("UIModeExited strArg=" + strArg + " view=" + (numArg as Int) + " wheel_open=" + wheel_open)
     if wheel_open && (numArg as Int) == wheel_view
         WheelClose("ui mode exited")
     endif
 EndEvent
 
-; Page payloads (pipe-separated): close | list|<id>|<arg> | run|<op>|<args...>
+; Page payloads (pipe-separated): close | list|<id>|<arg> | run|<op>|<args...> | dbg|<text> (diagnostics)
 Event OnDomWheelPick(String eventName, String strArg, Float numArg, Form sender)
+    WLog("pick view=" + (numArg as Int) + " payload=" + strArg)
     if (numArg as Int) != wheel_view
         return
     endif
@@ -3273,19 +3361,17 @@ Event OnDomWheelPick(String eventName, String strArg, Float numArg, Form sender)
         return
     endif
     String cmd = parts[0]
-    if cmd == "close"
+    if cmd == "dbg"
+        return
+    elseif cmd == "close"
         Magelight.PlaySound(wheel_view, "close")
         WheelClose("page")
         return
     elseif cmd == "list"
-        String listId = ""
-        String arg = ""
-        if parts.Length > 1
-            listId = parts[1]
-        endif
-        if parts.Length > 2
-            arg = parts[2]
-        endif
+        ; Arg() decodes the page's "~" (empty). The reply's arg must equal the page's request key (id|arg), or the
+        ; page never stores it and the ring stays "loading..." (Parse / Punish reasons, 2026-11-27).
+        String listId = SkyrimNet_DOM_Wheel.Arg(parts, 1)
+        String arg = SkyrimNet_DOM_Wheel.Arg(parts, 2)
         Magelight.Call(wheel_view, "domWheelList", SkyrimNet_DOM_Wheel.BuildListJson(self, wheel_open_target, listId, arg))
         return
     elseif cmd == "run" || cmd == "rung"

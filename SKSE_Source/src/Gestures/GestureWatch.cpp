@@ -63,10 +63,23 @@ namespace SkyrimNetDOM::Gestures {
         struct NotifyAnimationGraphHook {
             static bool Thunk(RE::IAnimationGraphManagerHolder* a_this, const RE::BSFixedString& a_eventName) {
                 const bool result = func(a_this, a_eventName);
-                if (!result || !g_enabled.load(std::memory_order_relaxed)) {
+                if (!g_enabled.load(std::memory_order_relaxed)) {
                     return result;
                 }
                 const bool debug = g_debug.load(std::memory_order_relaxed);
+                if (!result) {
+                    // Debug only: an idle the graph refused (e.g. a DOM pose sent during dialogue) never shows up otherwise.
+                    if (debug) {
+                        auto* actor = static_cast<RE::Character*>(a_this);
+                        SKSE::GetTaskInterface()->AddTask([handle = actor->GetHandle(), event = std::string{a_eventName.c_str()}]() {
+                            const auto watched = handle.get();
+                            if (watched && IsWatched(watched.get())) {
+                                SKSE::log::info("AnimEvent {:08X} {} REJECTED", watched->GetFormID(), event);
+                            }
+                        });
+                    }
+                    return result;
+                }
                 if (!debug && !g_hasEvents.load(std::memory_order_relaxed)) {
                     return result;
                 }

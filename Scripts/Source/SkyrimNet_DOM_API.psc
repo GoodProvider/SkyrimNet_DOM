@@ -330,6 +330,46 @@ Function ApplyTortureReason(Actor torturer, Actor slaveActor, String reason) glo
     SkyrimNetApi.RegisterEvent("dom_torture_punish", msg, torturer, slaveActor)
 EndFunction
 
+; A rape of a slave by the player that DOM did not start (SkyrimNet_SexLab scene creator / overlay). DOM refuses
+; StartPunishing while sex runs, but its HandleSexEnd still calls EndPunishing(player, "rape"), which keeps
+; current_punishment_reason and only picks the next open reason when it is 0 ("Rape for Orgasming", 2026-11-27). So the
+; picked reason goes straight into current_punishment_reason / _name, and SkyrimNet hears why.
+Function ApplyRapeReason(Actor rapist, Actor slaveActor, String reason) global
+    SkyrimNet_DOM_Main main = Game.GetFormFromFile(0x800, "SkyrimNet_DOM.esp") as SkyrimNet_DOM_Main
+    DOM_Actor slave = GetSlave("SkyrimNet_DOM_API", "ApplyRapeReason", slaveActor)
+    if main == None || !slave || !slave.mind || rapist == None
+        Trace("ApplyRapeReason", "missing main, slave or rapist")
+        return
+    endif
+    if reason == ""
+        reason = REASON_BAD_SLAVE()
+    endif
+    DOM_Mind mind = slave.mind
+    if reason == "no reason"
+        mind.current_punishment_reason = 0
+    elseif main.Has_Punishment_Reason(reason)
+        mind.current_punishment_reason = main.Get_Punishment_To_Index(reason)
+    else
+        mind.current_punishment_reason = main.Get_Punishment_To_Index(REASON_BAD_SLAVE())
+    endif
+    mind.current_punishment_reason_name = reason
+    String pronoun = "he"
+    if slaveActor.GetLeveledActorBase().GetSex() == 1
+        pronoun = "she"
+    endif
+    String why = " for no reason"
+    if reason != "no reason"
+        why = ReasonClause(rapist, slaveActor, reason, pronoun)
+        if why == ""
+            why = "of " + reason
+        endif
+        why = " because " + why
+    endif
+    String msg = rapist.GetDisplayName() + " is raping " + slaveActor.GetDisplayName() + " as punishment" + why + "."
+    Trace("ApplyRapeReason", "index:" + mind.current_punishment_reason + " " + msg)
+    SkyrimNetApi.RegisterEvent("dom_rape_punish", msg, rapist, slaveActor)
+EndFunction
+
 ; SkyrimNet_SexLab scene start (Handler_DOM.SeedPunishReasons): the slave's open DOM reasons join the
 ; Punish panel's reason list ("Nina refused to comply with the sexual demands of Bob").
 Function PanelPunishReasons(Actor slaveActor) global

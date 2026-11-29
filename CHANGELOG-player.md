@@ -3,6 +3,8 @@ https://github.com/GoodProvider/SkyrimNet_DOM/releases/tag/0.3.0
 Requires SkyrimNet 0.25.0+ (Beta 25), SkyrimNet_SexLab 0.37.2+ and Magelight UI 0.30.1+. Torture and heal features need Injury Engine.
 
 ## Unreleased
+### Cuddles comfort slaves
+- A SkyrimNet_SexLab cuddle, comfort, affection or hug scene with a slave now counts as DOM comfort (care), once per scene. That includes "Cuddle after sex". The slave can still reject it. Setting (dashboard, Praise): "Cuddles comfort slaves"
 ### DOM wheel (hotkey)
 - New: press **Shift + \\** (the `|` key) to open a DOM wheel on the actor in your crosshair, or on all your slaves when nothing is there. It has every slave option from Diary of Mine, the DOM overlay and SkyrimNet_SexLab, and works without opening the SkyrimNet_SexLab overlay. The game pauses while it is open. Needs Magelight UI
 - Each option shows its current state in its label, like "Respectful: ON" or "Posing: dance"

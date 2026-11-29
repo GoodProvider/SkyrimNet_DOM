@@ -103,6 +103,112 @@ namespace SkyrimNetDOM::Papyrus {
             RE::Actor* a_superior) {
             PunishDecision::ArmFollowup(a_slave, a_reason.c_str() ? a_reason.c_str() : "", a_superior);
         }
+
+        // Event names an actor's animation graphs accept. Two sources per graph:
+        //  - the root behavior's hkbBehaviorGraphStringData::eventNames: only the root file's events (2026-11-27 it said
+        //    DoMIdleSeat2 = 0, yet the engine accepted it at 08:13:13);
+        //  - BShkbAnimationGraph::projectDBData: unkA0 is the name -> id map the engine reads when it handles an anim
+        //    event (so it decides "accepted" vs GestureWatch "REJECTED"), unkD0 lists every event (~2000).
+        // An idle FNIS/Nemesis never generated is in neither. CollectGraphs returns false when no graph is loaded.
+        struct GraphNames {
+            const RE::hkbBehaviorGraphStringData*            root = nullptr;
+            const RE::BShkbAnimationGraph::ProjectDBData*    db   = nullptr;
+        };
+
+        bool CollectGraphs(RE::Actor* a_actor, std::vector<GraphNames>& a_out) {
+            a_out.clear();
+            if (!a_actor) {
+                return false;
+            }
+            RE::BSTSmartPointer<RE::BSAnimationGraphManager> manager;
+            if (!a_actor->GetAnimationGraphManager(manager) || !manager) {
+                return false;
+            }
+            for (auto& graph : manager->graphs) {
+                if (!graph) {
+                    continue;
+                }
+                GraphNames g;
+                if (graph->behaviorGraph) {
+                    const auto* data = graph->behaviorGraph->data.get();
+                    g.root = data ? data->stringData.get() : nullptr;
+                }
+                g.db = graph->projectDBData;
+                if (g.root || g.db) {
+                    a_out.push_back(g);
+                }
+            }
+            return !a_out.empty();
+        }
+
+        bool Same(const char* a, const char* b) { return a && b && _stricmp(a, b) == 0; }
+
+        bool GraphsHave(const std::vector<GraphNames>& a_graphs, const char* a_name) {
+            if (!a_name || !*a_name) {
+                return false;
+            }
+            for (const auto& g : a_graphs) {
+                if (g.db) {
+                    for (const auto& entry : g.db->unkA0) {
+                        if (Same(entry.first, a_name)) {
+                            return true;
+                        }
+                    }
+                    for (const char* n : g.db->unkD0) {
+                        if (Same(n, a_name)) {
+                            return true;
+                        }
+                    }
+                }
+                if (g.root) {
+                    const auto& names = g.root->eventNames;
+                    for (std::int32_t i = 0; i < names.size(); ++i) {
+                        if (Same(names[i].c_str(), a_name)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        // Diagnostics: how many names each source holds (proves which table the answers came from).
+        void LogGraphSizes(RE::Actor* a_actor, const std::vector<GraphNames>& a_graphs) {
+            for (std::size_t i = 0; i < a_graphs.size(); ++i) {
+                const auto& g = a_graphs[i];
+                SKSE::log::info("HasAnimEvents {:08X} graph {} root={} dbMap={} dbList={}", a_actor->GetFormID(), i,
+                    g.root ? g.root->eventNames.size() : -1, g.db ? static_cast<std::int64_t>(g.db->unkA0.size()) : -1,
+                    g.db ? static_cast<std::int64_t>(g.db->unkD0.size()) : -1);
+            }
+        }
+
+        // 1 = known event, 0 = not in the graph, -1 = no graph loaded.
+        std::int32_t HasAnimEvent(RE::StaticFunctionTag*, RE::Actor* a_actor, RE::BSFixedString a_name) {
+            std::vector<GraphNames> graphs;
+            if (!CollectGraphs(a_actor, graphs)) {
+                return -1;
+            }
+            return GraphsHave(graphs, a_name.c_str()) ? 1 : 0;
+        }
+
+        std::vector<std::int32_t> HasAnimEvents(RE::StaticFunctionTag*, RE::Actor* a_actor,
+            std::vector<RE::BSFixedString> a_names) {
+            std::vector<std::int32_t> out(a_names.size(), -1);
+            std::vector<GraphNames> graphs;
+            if (!CollectGraphs(a_actor, graphs)) {
+                return out;
+            }
+            LogGraphSizes(a_actor, graphs);
+            for (std::size_t i = 0; i < a_names.size(); ++i) {
+                out[i] = GraphsHave(graphs, a_names[i].c_str()) ? 1 : 0;
+            }
+            return out;
+        }
+
+        // Papyrus line into SkyrimNet_DOM.log (flushed per line; Papyrus.0.log loses its tail when the game is killed).
+        void Log(RE::StaticFunctionTag*, RE::BSFixedString a_msg) {
+            SKSE::log::info("[papyrus] {}", a_msg.c_str() ? a_msg.c_str() : "");
+        }
     }
 
     bool Register(RE::BSScript::IVirtualMachine* a_vm) {
@@ -130,6 +236,9 @@ namespace SkyrimNetDOM::Papyrus {
         a_vm->RegisterFunction("PunishDecisionSetEnabled", kScriptName, PunishDecisionSetEnabled);
         a_vm->RegisterFunction("PunishFollowupSetEnabled", kScriptName, PunishFollowupSetEnabled);
         a_vm->RegisterFunction("PunishFollowupArm", kScriptName, PunishFollowupArm);
+        a_vm->RegisterFunction("HasAnimEvent", kScriptName, HasAnimEvent);
+        a_vm->RegisterFunction("HasAnimEvents", kScriptName, HasAnimEvents);
+        a_vm->RegisterFunction("Log", kScriptName, Log);
         SKSE::log::info("Registered {} Papyrus functions", kScriptName);
         return true;
     }

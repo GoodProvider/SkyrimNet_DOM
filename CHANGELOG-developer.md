@@ -3,6 +3,9 @@ https://github.com/GoodProvider/SkyrimNet_DOM/releases/tag/0.3.0
 Requires SkyrimNet 0.25.0 (Beta 25) or later, SkyrimNet_SexLab 0.37.2 or later and Magelight UI 0.30.1 or later.
 
 ## Unreleased
+### Cuddle comfort (checkpoints/2026-11-28-cuddle-comfort)
+- `SkyrimNet_DOM_Events.psc`: `IsComfortScene` (SexLab `Scene.intent` contains cuddl / comfort / affection / hug, else animation tags cuddling / cuddle / hug via `AnimDb_CsvHasTag`), `ComfortSceneSlaves` (comforter = player, else the first non-slave; `ComfortCareNoHug` per slave, once per tid via StorageUtil `skyrimnet_dom.cuddle_tid`). Called from `SexLab_AnimationStart` and the new `OnSexLabAnimationChanged` (`SkyrimNet_SexLab_AnimationChanged`). `SexLab_AnimationEnd` clears the tid. `OnComforted` says "comforts X by cuddling" when `skyrimnet_dom.comfort_how == "cuddle"`.
+- `SkyrimNet_DOM_Main.psc`: `cuddle_comfort` from `dom.comfort.cuddle` (manifest bool, default on, category Praise).
 ### DOM hotkey wheel (checkpoints/2026-11-19-wheel)
 - New Magelight mod `Magelight/SkyrimNet_DOM/` (`manifest.json`: view `wheel`, layer popup, fullscreen, `gamepad: true`, VR head placement, minHost 1.6.0; `views/wheel/index.html`: ring tree, F12 slot geometry, setter rings for Punish / Praise / restrain Variant / Sex, pickers). `Makefile` packs `Magelight`. `skyrimse.ppj` imports `Magelight UI\Source\Scripts`.
 - Settings manifest: `dom.wheel.enabled` (bool, on), `dom.wheel.key` (`hotkey`, VK 220), `dom.wheel.key_shift` (bool, on), category Wheel. `SkyrimNet_DOM_Main.ApplyPluginConfig` calls `SkyrimNet_DOM_Menu.WheelSetup`.
