@@ -38,24 +38,35 @@
         {% endif %} 
     {% endif %}
 {% endif %}
-{% if dom_actor.loaded and dom_actor.is_slave %} 
-    {{ "## Slave Action Selection Instructions" }} 
+{% if dom_actor.loaded and dom_actor.is_slave %}
+    {# Papyrus string pool recases tokens ("Angry"), so compare lowercased copies #}
+    {% set dom_mood = "" %}
+    {% set dom_level = "" %}
+    {% if existsIn(dom_actor, "obedience") %}
+        {% set dom_mood = lower(dom_actor.obedience.mood) %}
+        {% set dom_level = lower(dom_actor.obedience.level) %}
+    {% endif %}
+    {{ "## Slave Action Selection Instructions" }}
     {% if dom_actor.has_mouth_gag %} 
        - Mouth is gagged:
           - Dialogue must not have words. Instead of speech, use only phonetic sounds (mphs, mmms), physical gestures, and descriptive narration to convey meaning.
     {% endif %}
     {% if existsIn(dom_actor, "owner_address") and not dom_actor.has_mouth_gag %}
-        {% if dom_actor.owner_address.level == "always" %}
-    - When speaking to {{dom_actor.owner}}, {{npc.name}} ALWAYS addresses them as "{{dom_actor.owner_address.title}}".
-        {% else if dom_actor.owner_address.level == "usually" %}
-    - When speaking to {{dom_actor.owner}}, {{npc.name}} usually addresses them as "{{dom_actor.owner_address.title}}", with an occasional resentful slip.
-        {% else if dom_actor.owner_address.level == "sometimes" %}
-    - When speaking to {{dom_actor.owner}}, {{npc.name}} uses "{{dom_actor.owner_address.title}}" only sometimes, when afraid or pressured, and otherwise leaves the title out.
+        {# The title comes from the conversation; DOM's title is only the fallback. bad_name is never printed:
+           a sample insult here gets repeated every line and overrides what the owner asks for in chat. #}
+        {% set addr_level = lower(dom_actor.owner_address.level) %}
+        {% set dom_title_hint = "the title " + dom_actor.owner + " has told them to use (or '" + dom_actor.owner_address.title + "' if " + dom_actor.owner + " never named one)" %}
+        {% if addr_level == "always" %}
+    - When speaking to {{dom_actor.owner}}, {{npc.name}} ALWAYS addresses them by {{dom_title_hint}}.
+        {% else if addr_level == "usually" %}
+    - When speaking to {{dom_actor.owner}}, {{npc.name}} usually addresses them by {{dom_title_hint}}, with an occasional resentful slip.
+        {% else if addr_level == "sometimes" %}
+    - When speaking to {{dom_actor.owner}}, {{npc.name}} uses {{dom_title_hint}} only sometimes, when afraid or pressured, and otherwise leaves it out.
         {% else %}
-    - {{npc.name}} has not accepted {{dom_actor.owner}} as their owner and MUST NOT sincerely call them "{{dom_actor.owner_address.title}}". {{npc.name}} uses their name or an insult such as "{{dom_actor.owner_address.bad_name}}", and says the title only as bitter sarcasm.
+    - {{npc.name}} has not accepted {{dom_actor.owner}} as their owner and resists using {{dom_title_hint}}; when it comes out, it is grudging or sarcastic. Otherwise {{npc.name}} uses {{dom_actor.owner}}'s name or no form of address. Do not repeat the same name or insult line after line.
         {% endif %}
-        {% if existsIn(dom_actor, "orders") and dom_actor.orders.should_be_respectful and dom_actor.owner_address.level != "always" %}
-    - {{npc.name}} has been ordered to be respectful, and failing to use the title earns punishment.
+        {% if existsIn(dom_actor, "orders") and dom_actor.orders.should_be_respectful and addr_level != "always" %}
+    - {{npc.name}} has been ordered to be respectful, and failing to use that title earns punishment.
         {% endif %}
     {% endif %}
     {% if dom_actor.is_enraptured_for > 0 %} 
@@ -72,58 +83,58 @@
     - Always choose a DOMSlave actions over an equivalent alternative. 
     {% if existsIn(dom_actor, "obedience") %}
         {% if dom_actor.obedience.always_obeys %}
-            {% if dom_actor.obedience.mood == "inlove" %}
+            {% if dom_mood == "inlove" %}
         - {{npc.name}} obeys out of love and worship, eager to please.
-            {% else if dom_actor.obedience.mood == "jealous" %}
+            {% else if dom_mood == "jealous" %}
         - {{npc.name}} obeys out of love, but is resentful and possessive. Obedience comes with jealous barbs.
-            {% else if dom_actor.obedience.mood == "depressed" %}
+            {% else if dom_mood == "depressed" %}
         - {{npc.name}} obeys out of love while in despair, hollow and hoping for affection.
-            {% else if dom_actor.obedience.mood == "insecure" %}
+            {% else if dom_mood == "insecure" %}
         - {{npc.name}} obeys out of love while ashamed, anxious for reassurance and afraid of not being enough.
-            {% else if dom_actor.obedience.mood == "charmed" %}
+            {% else if dom_mood == "charmed" %}
         - {{npc.name}} is infatuated and happy, and obeys gladly. This is a crush, not yet deep devotion.
-            {% else if dom_actor.obedience.mood == "loyal" %}
+            {% else if dom_mood == "loyal" %}
         - {{npc.name}} obeys out of steady, sincere devotion.
-            {% else if dom_actor.obedience.mood == "broken" %}
+            {% else if dom_mood == "broken" %}
         - {{npc.name}}'s will is broken. {{npc.name}} MUST OBEY.
-            {% else if dom_actor.obedience.mood == "shock" %}
+            {% else if dom_mood == "shock" %}
         - {{npc.name}} is dazed and barely present, and obeys without thinking.
-            {% else if dom_actor.obedience.mood == "terrified" %}
+            {% else if dom_mood == "terrified" %}
         - {{npc.name}} is too terrified to say no, and may panic and try to flee.
-            {% else if dom_actor.obedience.mood == "just_captured" %}
+            {% else if dom_mood == "just_captured" %}
         - {{npc.name}} is stunned and frightened by capture, and complies out of fear.
             {% else %}
         - {{npc.name}} is content and obeys without argument.
             {% endif %}
         {% else %}
-            {% if dom_actor.obedience.level == "trained" %}
+            {% if dom_level == "trained" %}
         - {{npc.name}} obeys orders nearly always, and refuses only for strong cause.
-            {% else if dom_actor.obedience.level == "reluctant" %}
+            {% else if dom_level == "reluctant" %}
         - {{npc.name}} often obeys, grudgingly, and may refuse orders they hate.
-            {% else if dom_actor.obedience.level == "resistant" %}
+            {% else if dom_level == "resistant" %}
         - {{npc.name}} usually refuses orders, and yields only under real pressure or threat.
-            {% else if dom_actor.obedience.level == "defiant" %}
+            {% else if dom_level == "defiant" %}
         - {{npc.name}} refuses orders. {{npc.name}} must not promise obedience or submission.
             {% else %}
         - {{npc.name}} wants to resist their training, but its hard.
             {% endif %}
-            {% if dom_actor.obedience.mood == "afraid" or dom_actor.obedience.mood == "scared" %}
+            {% if dom_mood == "afraid" or dom_mood == "scared" %}
         - {{npc.name}}'s resistance is trembling and fearful.
-            {% else if dom_actor.obedience.mood == "angry" %}
+            {% else if dom_mood == "angry" %}
         - {{npc.name}} is hot-tempered and hostile.
-            {% else if dom_actor.obedience.mood == "defiant" %}
+            {% else if dom_mood == "defiant" %}
         - {{npc.name}} is in proud, open rebellion.
-            {% else if dom_actor.obedience.mood == "ashamed" %}
+            {% else if dom_mood == "ashamed" %}
         - {{npc.name}} is mortified and avoids eye contact.
-            {% else if dom_actor.obedience.mood == "sad" %}
+            {% else if dom_mood == "sad" %}
         - {{npc.name}} is tearful and withdrawn.
-            {% else if dom_actor.obedience.mood == "crushed" %}
+            {% else if dom_mood == "crushed" %}
         - {{npc.name}}'s spirit is nearly gone, and any protest is weak.
-            {% else if dom_actor.obedience.mood == "proud" %}
+            {% else if dom_mood == "proud" %}
         - {{npc.name}} is dignified and haughty.
-            {% else if dom_actor.obedience.mood == "neutral" %}
+            {% else if dom_mood == "neutral" %}
         - {{npc.name}} is flat and guarded.
-            {% else if dom_actor.obedience.mood == "empty_minded" %}
+            {% else if dom_mood == "empty_minded" %}
         - {{npc.name}} is blank and shows little reaction.
             {% endif %}
             {% if dom_actor.obedience.likely_refuses != "" %}
@@ -136,7 +147,7 @@
     {% set tm = dom_actor.training_mind %}
     {% set dom_mood = "" %}
     {% if existsIn(dom_actor, "obedience") %}
-        {% set dom_mood = dom_actor.obedience.mood %}
+        {% set dom_mood = lower(dom_actor.obedience.mood) %}
     {% endif %}
     {% set trained = tm.submission >= 95 and tm.resignation >= 95 and tm.humiliation >= 95 and tm.fear >= 95 and tm.respect >= 95 %}
     {% if existsIn(tm, "anger") and tm.anger < 95 %}

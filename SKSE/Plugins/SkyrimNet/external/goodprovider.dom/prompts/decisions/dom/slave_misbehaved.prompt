@@ -7,7 +7,7 @@
    Keys are read back by the game: each key is a punishment_reason.json token with spaces as underscores
    (didnt_obey -> "didnt obey"); `none` adds nothing. Keep keys in sync with
    SKSE/Plugins/SkyrimNet_DOM/punishment_reason.json.
-   Leaving out Master / Mistress is `being_disrespectful` (index 13), as in DOM: DOM_Mind.IsNotRespectful sets
+   Leaving out the owner's title (named in conversation, else DOM's Master / Mistress) is `being_disrespectful` (index 13), as in DOM: DOM_Mind.IsNotRespectful sets
    reason 13 when a slave ordered to be respectful fails its per-line respect roll. #}
 {% set _slave = decnpc(slave_uuid) %}
 [ state slave ]
@@ -46,7 +46,7 @@ being_a_bad_slave: {{ slave_name }} generally failed to behave as a good slave s
 being_a_bad_maid: {{ slave_name }} neglected or botched their domestic duties
 being_jealous: {{ slave_name }} showed jealousy over {{ superior_name }}'s attention to someone else
 being_angry: {{ slave_name }} showed an angry or insolent expression or tone
-being_disrespectful: {{ slave_name }} insulted, mocked or showed disrespect toward {{ superior_name }}, or, while ordered to be respectful, addressed {{ superior_name }} without their title (Master or Mistress)
+being_disrespectful: {{ slave_name }} insulted, mocked or showed disrespect toward {{ superior_name }}, or, while ordered to be respectful, addressed {{ superior_name }} without the title they demand (the one they named in conversation, otherwise the one in dom_instructions). Calling {{ superior_name }} by a respectful title, even one other than Master or Mistress, is never disrespect on its own
 didnt_fight: {{ slave_name }} refused to fight when ordered to
 didnt_pose: {{ slave_name }} did not take or hold the pose they were ordered into
 didnt_wait: {{ slave_name }} left or moved when they were ordered to wait

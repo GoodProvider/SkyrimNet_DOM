@@ -1,0 +1,4 @@
+SkyrimNet.log 6865051 2026-12-06 17:14:18.668855400 -0800 from C:/Users/bhuff/OneDrive/Documents/my games/Skyrim Special Edition/SKSE/SkyrimNet.2026-12-07_00-44-43.log
+Papyrus.0.log 254393 2026-12-06 17:14:18.707170900 -0800 from C:/Users/bhuff/OneDrive/Documents/my games/Skyrim Special Edition/Logs/Script/Papyrus.1.log
+Nia The Nerd.json 4651 2026-12-06 17:14:18.754605300 -0800 from C:/Skyrim/dev/overwrite/SKSE/Plugins/SkyrimNet_DOM/actors/Nia The Nerd.json
+MISSING C:/Users/bhuff/OneDrive/Documents/my games/Skyrim Special Edition/SKSE/SkyrimNet_DOM.log (session copy overwritten by 16:59 relaunch; key lines quoted in checkpoint-01)

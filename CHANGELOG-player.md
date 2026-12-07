@@ -3,6 +3,11 @@ https://github.com/GoodProvider/SkyrimNet_DOM/releases/tag/0.3.0
 Requires SkyrimNet 0.25.0+ (Beta 25), SkyrimNet_SexLab 0.37.2+ and Magelight UI 0.30.1+. Torture and heal features need Injury Engine.
 
 ## Unreleased
+### Slaves and your title
+- Fixed: a slave who hadn't accepted you kept calling you "bastard" in nearly every line, because the AI was told that word. They now use your name or no form of address, with an occasional, varied insult
+- The title a slave uses now comes from the conversation. Tell them "call me Teacher" and that title sticks, with Master/Mistress as the fallback. How willing they are to say it still depends on their respect training
+- Fixed: calling you by your chosen title (like "Teacher") was punished as disrespect
+- Fixed: the slave's mood (angry, proud...) was sometimes left out of the AI's instructions
 ### Cuddles comfort slaves
 - A SkyrimNet_SexLab cuddle, comfort, affection or hug scene with a slave now counts as DOM comfort (care), once per scene. That includes "Cuddle after sex". The slave can still reject it. Setting (dashboard, Praise): "Cuddles comfort slaves"
 ### DOM wheel (hotkey)

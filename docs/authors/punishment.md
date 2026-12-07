@@ -58,7 +58,7 @@ Reasons a slave earns by what it says or does are not LLM actions. [`slave_misbe
 - Answer other than `none` → ModEvent `SkyrimNet_DOM_PunishReason` (strArg `"<token>|<superior FormID>"`, sender = slave) → `OnPunishReasonDecision`. Superior = the line's target when it is not a slave, else the player.
 - Skipped while `ArmSkip` is armed (DOM's own refuse / obey narration already carries its reason), for 10 s after an accepted reason, and when setting `dom.events.punish_decision` is off. One request per slave in flight; a newer line asks once more afterwards.
 - No decisions provider: one warning in `SkyrimNet_DOM.log`, nothing asked until the next load.
-- Leaving out Master / Mistress is `being disrespectful` (13), as in DOM (`DOM_Mind.IsNotRespectful` sets 13 when a slave ordered to be respectful fails its per-line roll).
+- Leaving out the owner's title is `being disrespectful` (13). The title is whatever the owner named in conversation, with DOM's Master / Mistress as the fallback. Any respectful title ("Teacher") is never disrespect on its own. The rule matches DOM (`DOM_Mind.IsNotRespectful` sets 13 when a slave ordered to be respectful fails its per-line roll).
 
 The old reason-only actions (`DOMSlave_AddPunishmentReason`, `DOMSlave_Refused`, `DOMSlave_Sexual_Activities_Refused_Sex`, `DOMSLAVE_Sexual_Activities_Refused`) ship with `enabled: false`.
 

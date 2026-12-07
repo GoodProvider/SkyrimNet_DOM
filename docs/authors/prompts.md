@@ -73,7 +73,7 @@ Do not dump internal-only state into external dialogue modes.
 
 ## user_final_instructions
 
-`0551_dom_instructions.prompt` biases action selection for **slaves** (`DOMPlayerSlaveFaction` / `is_slave`). Prefer DOMSlave actions, gag context, etc. Obedience comes from `obedience.*`: one line per always-obedient mood, or a refusal level (`trained` to `defiant`) plus a mood line, then one line naming the SLAVE PROFILE that `0305` describes in full. The LLM's choice decides LLM orders, so this text sets how often slaves refuse. `owner_address.*` sets whether the slave calls their owner Master/Mistress, using the same respect check that picks DOM's voice lines.
+`0551_dom_instructions.prompt` biases action selection for **slaves** (`DOMPlayerSlaveFaction` / `is_slave`). Prefer DOMSlave actions, gag context, etc. Obedience comes from `obedience.*`: one line per always-obedient mood, or a refusal level (`trained` to `defiant`) plus a mood line, then one line naming the SLAVE PROFILE that `0305` describes in full. The LLM's choice decides LLM orders, so this text sets how often slaves refuse. `owner_address.level` sets how willing the slave is to use the owner's title, using the same respect check that picks DOM's voice lines. The word itself is the title the owner named in conversation, with `owner_address.title` (DOM's Master/Mistress) as the fallback. `owner_address.bad_name` is never printed: a sample insult in a per-turn instruction gets repeated in every line. Mood and level tokens are compared through `lower()`, because the Papyrus string pool recases them (`Angry`).
 
 ### SLAVE PROFILE tiers
 
