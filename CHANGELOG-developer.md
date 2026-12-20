@@ -3,6 +3,9 @@ https://github.com/GoodProvider/SkyrimNet_DOM/releases/tag/0.3.0
 Requires SkyrimNet 0.25.0 (Beta 25) or later, SkyrimNet_SexLab 0.37.2 or later and Magelight UI 0.30.1 or later.
 
 ## Unreleased
+### Punishment judge recovers after the provider runs out of credit (issue #2, checkpoints/2026-12-12-unverified)
+- `SKSE_Source/src/Punish/PunishDecision.cpp`: `no_decisions_route` starts a 120 s back-off (`g_noRouteUntil`, `kNoRouteBackoffSeconds`) instead of latching off until the next load. The warning carries SkyrimNet's own `message`; one line when decisions answer again.
+- `SKSE_Source/CMakeLists.txt`: the DLL version comes from the root `Makefile` `VERSION` (it still said 0.2.0). Rebuild the DLL after a version bump.
 ### Owner title from conversation, no stock insult (checkpoints/2026-12-06-owner-title)
 - `0551_dom_instructions.prompt`: the address tiers use `dom_title_hint` (the title the owner named in conversation, else `owner_address.title`); the `rarely` tier no longer prints `owner_address.bad_name` (it made every unaccepted-owner line say "bastard"); `addr_level`, `dom_mood` and `dom_level` are compared through `lower()` (`obedience.mood` arrived as `Angry`, which dropped the mood line).
 - `decisions/dom/slave_misbehaved.prompt`: `being_disrespectful` uses the demanded title, not a fixed Master/Mistress; a respectful title other than Master/Mistress is never disrespect on its own.

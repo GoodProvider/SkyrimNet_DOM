@@ -25,6 +25,9 @@ namespace SkyrimNetDOM::PunishDecision {
         // After an accepted reason the same slave is not asked again for this long, so its reaction lines
         // ("I'm sorry, Master") don't stack a second reason for the same act.
         constexpr double kCooldownSeconds = 10.0;
+        // After `no_decisions_route` (no provider set up, or its credit ran out) nothing is asked for this long. It can
+        // clear up mid-session, and SkyrimNet sends nothing while there is no route, so a retry is free.
+        constexpr double kNoRouteBackoffSeconds = 120.0;
         // Spoken lines (originator = speaker); a *...* span inside is the slave's own action narration.
         constexpr const char* kDialogueEvents[] = { "dialogue", "dialogue_npc", "dialogue_background" };
         constexpr const char* kNarrationEvents[] = { "direct_narration" };
@@ -35,8 +38,7 @@ namespace SkyrimNetDOM::PunishDecision {
         std::atomic<RE::TESFaction*> g_faction{ nullptr };
 
         // Main thread only (task queue and SKSE messages).
-        bool g_noRoute = false;  // no decisions provider: stop asking until the next load
-        bool g_noRouteWarned = false;
+        double g_noRouteUntil = 0.0;  // no decisions route: nothing is asked before this; 0 = route fine
         std::uint32_t g_generation = 0;  // bumped by Reset; late answers from an older game are dropped
 
         struct Pending {
@@ -114,19 +116,31 @@ namespace SkyrimNetDOM::PunishDecision {
 
         void NoteFailure(RE::FormID slaveId, const std::string& json) {
             std::string code;
+            std::string message;
             try {
-                code = nlohmann::json::parse(json).value("error", std::string{});
+                const auto j = nlohmann::json::parse(json);
+                code = j.value("error", std::string{});
+                message = j.value("message", std::string{});
             } catch (...) {
             }
             if (code == "no_decisions_route") {
-                g_noRoute = true;
-                if (!g_noRouteWarned) {
-                    g_noRouteWarned = true;
-                    SKSE::log::warn("PunishDecision: no decisions provider set up in SkyrimNet; slave lines are not "
-                                    "checked for punishment reasons");
+                // Answers to asks already in flight don't extend the wait or log again.
+                if (Seconds() >= g_noRouteUntil) {
+                    g_noRouteUntil = Seconds() + kNoRouteBackoffSeconds;
+                    SKSE::log::warn("PunishDecision: SkyrimNet has no decisions route ({}); slave lines are not checked "
+                                    "for punishment reasons, trying again in {:.0f} s",
+                        message.empty() ? json : message, kNoRouteBackoffSeconds);
                 }
             } else {
                 SKSE::log::warn("PunishDecision: {:08X} failed: {}", slaveId, json);
+            }
+        }
+
+        // Main thread. A decision was answered: end a back-off.
+        void NoteSuccess() {
+            if (g_noRouteUntil > 0.0) {
+                g_noRouteUntil = 0.0;
+                SKSE::log::info("PunishDecision: SkyrimNet decisions are answering again");
             }
         }
 
@@ -144,6 +158,7 @@ namespace SkyrimNetDOM::PunishDecision {
                 g_pending.erase(slaveId);
                 return;
             }
+            NoteSuccess();
 
             std::string key = answer;
             double confidence = -1.0;
@@ -248,6 +263,7 @@ namespace SkyrimNetDOM::PunishDecision {
                 NoteFailure(slaveId, json);
                 return;
             }
+            NoteSuccess();
             std::string key = answer;
             double confidence = -1.0;
             try {
@@ -317,7 +333,7 @@ namespace SkyrimNetDOM::PunishDecision {
 
         // Main thread. A line from `slaveId` (dialogue or narration).
         void OnLine(RE::FormID slaveId, RE::FormID targetId, const std::string& line, bool narration) {
-            if (g_noRoute || line.empty()) {
+            if (line.empty() || Seconds() < g_noRouteUntil) {
                 return;
             }
             auto* slave = RE::TESForm::LookupByID<RE::Actor>(slaveId);
@@ -415,8 +431,7 @@ namespace SkyrimNetDOM::PunishDecision {
         g_pending.clear();
         g_cooldownUntil.clear();
         g_followups.clear();
-        g_noRoute = false;
-        g_noRouteWarned = false;
+        g_noRouteUntil = 0.0;
     }
 
     void SetFaction(RE::TESFaction* a_faction) {

@@ -97,6 +97,7 @@
 
   <version_sources note="Single release version; do not leave these disagreeing.">
     <source path="Makefile" field="VERSION">Authoritative for make release packaging name</source>
+    <source path="SKSE_Source/CMakeLists.txt">Reads Makefile VERSION at configure; rebuild the DLL (--preset release) after a bump</source>
     <source path="fomod/info.xml" field="Version">Generated from fomod-source/info.xml via python_scripts/fomod-info.py during make release</source>
     <source path="fomod-source/info.xml">Template ($name / $version); keep in sync with packaging intent</source>
     <source>git tag matching VERSION (e.g. 0.0.4) — created only when maintainer ships</source>

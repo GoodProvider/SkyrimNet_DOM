@@ -1,6 +1,14 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(SkyrimNet_DOM VERSION 0.2.0 LANGUAGES CXX RC)
+# One release version: the root Makefile's VERSION (see release-guide.xml version_sources).
+set(RELEASE_MAKEFILE "${CMAKE_CURRENT_SOURCE_DIR}/../Makefile")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${RELEASE_MAKEFILE}")
+file(STRINGS "${RELEASE_MAKEFILE}" RELEASE_VERSION_LINE REGEX "^VERSION=" LIMIT_COUNT 1)
+if(NOT RELEASE_VERSION_LINE MATCHES "^VERSION=([0-9]+\\.[0-9]+\\.[0-9]+)")
+    message(FATAL_ERROR "No VERSION=x.y.z line in ${RELEASE_MAKEFILE}")
+endif()
+
+project(SkyrimNet_DOM VERSION ${CMAKE_MATCH_1} LANGUAGES CXX RC)
 
 set(MOD_FOLDER_NAME "SkyrimNet_DOM")
 
