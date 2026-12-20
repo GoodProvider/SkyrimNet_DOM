@@ -17,7 +17,7 @@ Open the SkyrimNet SexLab overlay hotkey (`\` by default). There is no separate 
 - **During a sex scene** the TargetMenu switches to Scene options (stop / stage / position / animation). DOM still offers **abuse** speech there: live praise, scold, insult, flatter, threaten, promise, and comfort (care / guilt / threat / insult). **Comfort → pain** opens slap face / slap ass / twist nipple / slap breasts / custom and narrates `*{player} comforts {slave} by {gesture}*` (asterisks mark narrative for the LLM). Punish, upkeeping, and comfort sex/rape stay Actor-only.
 - TargetMenu execute closes the overlay so DOM packages can run. DOM Info and the live punish/praise choosers stay open. Each order is Direct Narrated as the player ordering the target (or “the slaves”).
 
-Contract: [../../manifest/DOM.md](../../manifest/DOM.md). Requires SkyrimNet_SexLab’s overlay, which runs on Magelight UI 0.30.1+ (SkyrimNet_SexLab 0.37.2+).
+Contract: [../../manifest/DOM.md](../../manifest/DOM.md). Requires SkyrimNet_SexLab’s overlay, which runs on Magelight UI (1.6.0+ for the DOM wheel; SkyrimNet_SexLab 0.37.11+).
 
 ## DOM wheel (hotkey)
 
@@ -48,9 +48,10 @@ Press **Shift + \** (the `|` key; dashboard **Wheel** to change or turn off). Th
   - `Act*` (silent / respectful / maid), Poses, FightForMe, chores/entertain, movement/posture, drink
   - Dress / Undress
   - Sex (2P penis / no_penis, 3P) / masturbate / stop-masturbate / refuse (via SkyrimNet_SexLab scene helpers)
-  - Punish (+ refused / other → punishment reasons)
+  - Punish
 - Character bio prompts for DOM actors (slaves, slavers, and others — appearance, bondages, skills, aged notifications, and more)
 - Punishment reason mapping (`SKSE/Plugins/SkyrimNet_DOM/punishment_reason.json`)
+- **Punishment judge:** after each line a slave speaks, SkyrimNet's decision model checks whether it earns a DOM punishment reason (refusing an order, crying, leaving out your title). After a punishment it also judges the slave's reply (not tested in game yet). Needs SkyrimNet Beta 26+ and a decisions provider. Settings **Slave misbehaviour decisions** and **Judge slave replies to punishment** (dashboard, Events).
 - Injury Engine torture of a slave is a DOM punishment. Dashboard setting **When player tortures let player choose** (on by default) lists "being a bad slave", "didnt obey" and the slave's other open reasons, plus random, custom (type your own; it trains like "being a bad slave") and no reason. Off: a random one.
 - Healing Hands cast on a slave, or a SexLab Aid heal (spell or potion), praises them. A slave in shock is comforted with care instead (no hug animation). Setting "Ask player praise reason when healing" lets you pick the reason or type your own. Closing the list gives no praise.
 - These reason choices (torture, heal, and raping a slave outside a DOM scene) open the **DOM wheel's reason ring**. On SkyrimNet_SexLab's Punish panel, the reason list stays; for a DOM slave its **custom** entry opens the ring, and your pick goes back into the panel. Type your own reason with the centre button. Esc or right-click works like closing the old list, and the Punish panel comes back as it was. Clicking beside the ring does nothing. With the wheel off or Magelight UI missing, the old list opens instead. When several slaves need a reason at once (one whip swing hits two), their rings open one after the other.
@@ -88,7 +89,7 @@ Helps frame events to match the story you want.
 | FightForMe / chores / drink | Follow, kneel, flowers, alcohol, etc. |
 | Dress / Undress | Clothing via bridge |
 | `sex_` / masturbate | 2P fucking / giving, 3P, masturbate / stop |
-| `punish_` | Spanking, whipping/oral, refused, other |
+| `punish_` | Spanking, whipping/oral |
 
 ## Related
 

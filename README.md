@@ -18,17 +18,16 @@ https://github.com/GoodProvider/SkyrimNet_DOM/releases
     - full list here SKSE/Plugins/SkyrimNet_DOM/actions.json
 - contains item descripts for the ropes
     - if you make more diaryofmind descriptions, please give them to me
-- contains Healing Hands Trigger
-    - Used to clean up all the blood, when its time for comfort
-    - Cast healing (she thanks me) 
-    - dialogue "\*Bring in for a warm hug\* You understand, this was your fault \*She fears, but doesn't want to believe, he may be right\*"
+- healing a slave (Healing Hands or SkyrimNet Sexlab Aid) counts as praise, or comfort when they are in shock
+- a hotkey wheel (Shift + \\) with every slave option
+- adds DOM punishment reasons from what slaves say (needs a decisions provider in SkyrimNet)
 - Supports whip, fire, ice, and spark torture/punishment via Injury Engine and SkyrimNet-Sexlab
 
 # Required
 - SkyrimNet (dependencies)
-- SkyrimNet Sexlab 0.37.2+ (dependencies) 
-- Magelight UI 0.30.1+ (UI host for SkyrimNet Sexlab's overlay). On Skyrim VR, DOM's menus open with SexLab's controller chord (Grip + A by default).
-- Injury Engine (dependencies) 
+- SkyrimNet Sexlab 0.37.11+ (dependencies) 
+- Magelight UI 1.6.0+ (UI host for the DOM wheel and SkyrimNet Sexlab's overlay). On Skyrim VR, DOM's menus open with SexLab's controller chord (Grip + A by default).
+- Injury Engine 0.3.1+ (dependencies; needed for the torture and heal features) 
 
 # Recommanded
 - SkyrimNet Leashed

@@ -1,6 +1,6 @@
 {
   "name": "skyrimnet-dom",
-  "version-string": "0.3.0",
+  "version-string": "0.4.0",
   "builtin-baseline": "cc288af760054fa489574bd8e22d05aa8fa01e5c",
   "dependencies": [
     "directxtk",

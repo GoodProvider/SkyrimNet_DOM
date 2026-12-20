@@ -1,12 +1,78 @@
 # Changelog
 
+## [0.4.0](https://github.com/GoodProvider/SkyrimNet_DOM/releases/tag/0.4.0) — since [0.3.0](https://github.com/GoodProvider/SkyrimNet_DOM/releases/tag/0.3.0)
+### DOM wheel
+- New Magelight mod `Magelight/SkyrimNet_DOM/` (view `wheel`: popup layer, fullscreen, `gamepad: true`, VR head placement, minHost 1.6.0). `SkyrimNet_DOM_Menu.psc` owns the hotkey and the view (`WheelSetup`, `OnKeyDown`, `OnDomWheelPick`). New `SkyrimNet_DOM_Wheel.psc` builds the state and list JSON and dispatches picks (`BuildOpenJson`, `BuildListJson`, `Dispatch`). Gamepad and VR are untested.
+- Settings: `dom.wheel.enabled` (on), `dom.wheel.key` (VK 220), `dom.wheel.key_shift` (on). SkyrimNet_SexLab ignores its own menu key while Shift is held.
+- Targets: the crosshair actor, a burlap sack, or all slaves. The title pulldown has a Slave and a Trainer column, plus All Slaves and All Trainers.
+- Setter rings for restrain variants and sex. `StartSex` runs `TryOrder` for DOM slaves, then `SkyrimNet_SexLab_Actions.StartScene_*`. Casts over 2 actors, Devious Devices bondage and DOM Info / Debug open the SexLab overlay.
+- Scold, Punish and Praise: a reason ring, then a method ring. A custom message (up to 150 characters) is what the LLM hears; DOM still records the picked reason (`TM_DoPunishEx`, `TM_DoPraiseEx`, `TM_DoScold`).
+- Slave trainers: `TM_DoTrainer` kinds `promote` / `demote` call `DOM_Actor.PromoteToSlaveMaster` / `DemoteFromSlaveMaster`; Add / Remove trainee lists.
+- Untie: `UntieGear` and `TM_DoUntieItems` remove the tie, gag, blindfold, cuffs and plugs the player leaves on. Cuffs on a tied slave imply the tie, because DOM's tied loop re-equips the wrist rope. Known issue: clothes can come off after Remove; the cause is not confirmed.
+- New group orders: shower, look, turn, come, drink, mark, brand, wear all, gag, blindfold and their removal, and comfort.
+
+### Reason ring
+- `SkyrimNet_DOM_Menu.WheelOpenReason` (modes `rape`, `torture`, `heal`, `panel`) is tried first; `Choice_Open` stays as the fallback. The fallback with the wheel off, and the centre button's custom text, are untested.
+- Raping a slave outside a DOM scene now asks for a punishment reason (`OpenRapeReasonList`).
+- SexLab's Punish panel keeps its list. Its custom entry opens the ring (`SkyrimNet_SexLab_OrgasmEngine.SetReasonPicker`), and the pick returns through `SkyrimNet_SexLab_WebUI.Punish_Reopen`.
+- Several slaves at once: opens are queued (up to 6, 60 s each). Clicks in the first 400 ms are ignored.
+- If another Magelight view (such as SkyrimNet's chat) holds UI mode, the ring waits up to 60 s and retries (untested).
+- Fixed: the provisional reason set while the list was open could be one DOM turns into an order on every hit (masturbate, pose, strip, work). `SkyrimNet_DOM_API.ProvisionalTortureReason` skips those (`IsCorrectingReasonIndex`).
+
+### Punishment judge
+- `SKSE_Source/src/Punish/PunishDecision.cpp`: after each line a slave speaks, or a narration of the slave, the DLL sends decision `dom/slave_misbehaved` and adds the returned reason (ModEvent `SkyrimNet_DOM_PunishReason`). Needs SkyrimNet PublicAPI v12+ (Beta 26) and a decisions provider. Setting `dom.events.punish_decision`. See [docs/authors/punishment.md](docs/authors/punishment.md).
+- `DOMSlave_AddPunishmentReason`, `DOMSlave_Refused`, `DOMSlave_Sexual_Activities_Refused_Sex` and `DOMSLAVE_Sexual_Activities_Refused` ship with `enabled: false`; `helpers/dom_punishment_reason.prompt` is removed. Without a decisions provider, slave lines add no reasons.
+- Follow-up (untested): the slave's next line within 30 s of a punishment goes to `dom/slave_punish_response`. `learned` queues the matching praise reason (`punish_praise_map.json`); `defiant` adds the same punishment reason again. Setting `dom.events.punish_followup`.
+- On `no_decisions_route` (no provider, or out of credit) the DLL logs SkyrimNet's message and asks again after 120 s (untested).
+
+### Slave profiles
+- `0305_dom_personality.prompt` and `0551_dom_instructions.prompt`: ladder REBEL, COWED, HOLLOWED, ASSENTED, PROFESSIONAL, then CONSECRATED VESSEL / STEADFAST SENTINEL / ADORING RELIC by mood once every training stat is 95 or more. Replaces THE DEVOTED / THE PROFESSIONAL / THE HOLLOWED. Tiers: [docs/authors/prompts.md](docs/authors/prompts.md).
+- A line for every training stat from 0, including the new `training_mind.anger`; new bands in `0031_dom_love_loyal.prompt` and `0515_dom_skills.prompt`.
+
+### Slaves and your title
+- New decorator field `owner_address` (title, level from respect training). `0551` prefers the title the owner named in conversation and falls back to Master / Mistress.
+
+### Cuddles comfort slaves
+- `SkyrimNet_DOM_Events.ComfortSceneSlaves`: a SexLab scene with cuddle, comfort, affection or hug in its intent (else its animation tags) runs `ComfortCareNoHug` once per slave and thread. The comforter is the player, else the first partner who is not a slave. Setting `dom.comfort.cuddle`.
+
+### Clean and prepare (untested)
+- New `DOMSlave_Clean_Cock` and `DOMSlave_Clean_Pussy` call `SkyrimNet_DOM_Actions.CleanScene`: the obedience gate, then SexLab's `CleanScene`. Before, `DOMSlave_Sex_Two_*` outranked SexLab's clean actions for slaves.
+
+### Narration
+- `SkyrimNet_DOM_Obedience.TryOrder` narrates order and outcome in one DirectNarration. Group orders send one combined line (`GateOrderGroup`).
+- New decorator `dom_slave_just_reacted` (DLL, SkyrimNet PublicAPI v5+): 64 actions are ineligible for 15 s after a menu order. Without `SkyrimNet_DOM.dll`, those actions are never eligible. See [docs/authors/actions.md](docs/authors/actions.md).
+- Actions the LLM picks are registered as the slave's own (`RegisterSelfAction`, static `selfDesc` in 25 YAMLs) instead of "{player} orders {slave}" (untested).
+- Prompts name the real punishment (`punishment.method`, from the Injury Engine source) instead of always whipping.
+- `SkyrimNet_DOM_API.SetNarrationReason` hands the punishment reason to Injury Engine 0.3.1+, whose start line waits for the player's pick (untested).
+
+### Bug Fixes
+- Fixed: during sex, the LLM could keep choosing "be respectful" instead of reacting to the scene. Be respectful, be silent and cleaning are not offered during a scene, and an order the LLM chooses no longer narrates "{player} orders {slave}".
+- Fixed: `0551` compared `obedience.mood` with its case intact. Papyrus can return `Angry`, which dropped the mood line.
+- Fixed: `arousal_state` follows `is_aroused_for`, so a slave whose orgasm is impossible no longer reads as aroused.
+- Fixed: a slave masturbating for DOM is no longer offered `SexLab_Sexual_Activities_One` (gate in SkyrimNet_SexLab 0.37.11).
+- Fixed: DOM's placeholder reason `undefined020` shows as "refusing to masturbate".
+- Fixed (untested): `SkyrimNet_DOM_PoseIdles.FixMissingIdle` swaps a pose idle the behavior graph does not have for another from the same DOM list. `StopOffset` ends the flower basket and drink tray idles when the slave leaves the pose.
+- Fixed (untested): DOM melt text for the player and other non-slaves is dropped.
+
+### WebUI
+- `TargetMenu/Actor/options/0800_dom_options.json` (opens the wheel) replaces the nine `0800`-`0880` `dom_*.json` files. `Scene/options/0810_dom_abuse.json` stays.
+- New MainPanel `0860_dom_slave_debug.json` (`SkyrimNet_DOM_DebugPanel`): view and edit every DOM value of a slave. Shown when `dom.debug.enabled` is on.
+
+### Install
+- **Requires SkyrimNet_SexLab 0.37.11 or later** (`SetReasonPicker`, `Punish_Reopen`, `CleanScene`, `actor_form` panels).
+- **Requires Magelight UI 1.6.0 or later** for the wheel. Torture and heal features need Injury Engine; 0.3.1 or later is recommended. See [docs/players/requirements.md](docs/players/requirements.md).
+- Upgrading: replace the old install instead of merging, so the removed `0800`-`0880` TargetMenu files don't stay behind.
+
+### Build
+- `SKSE_Source/CMakeLists.txt` reads the DLL version from the root `Makefile`; the 0.3.0 DLL still reported 0.2.0. The build needs `../SkyrimNet devkit/CppAPI`.
+- `make release` also packs `Magelight/`. `skyrimse.ppj` imports Magelight UI's scripts. `tools/_gen_webui_wheels.py` is removed.
+
 ## [0.3.0](https://github.com/GoodProvider/SkyrimNet_DOM/releases/tag/0.3.0) — since [0.2.1](https://github.com/GoodProvider/SkyrimNet_DOM/releases/tag/0.2.1)
 ### Obedience
 - The LLM now knows how obedient a slave is. Final instructions describe each of DOM's moods (love, jealousy, fear, shame and so on) and, for slaves who can refuse, how likely they are to, from trained to defiant.
 - Long-term profiles: well-trained slaves can show as The Devoted, The Professional or The Hollowed.
 - When the LLM has a slave obey an order, the order now goes through. Before, Diary of Mine could roll again and refuse just after the slave agreed. Orders from the TargetMenu still roll.
 - A slave who is running away no longer starts a SexLab scene from a sex or masturbate order. The LLM's action can execute seconds after the slave agreed, and the scene used to override the escape.
-- Fixed: during sex, the LLM could keep choosing "be respectful" instead of reacting to the scene. Be respectful, be silent and cleaning are no longer offered during a scene, and an order the LLM chooses no longer narrates "{player} orders {slave}", which made the slave answer it and choose the same action again. Menu orders still narrate.
 
 ### Baths
 - TargetMenu bath me and bath you now run through `SkyrimNet_DOM_Bath.Drive`. Each of the three animation stages gets its own DirectNarration and holds until SkyrimNet's speech queue is empty.
