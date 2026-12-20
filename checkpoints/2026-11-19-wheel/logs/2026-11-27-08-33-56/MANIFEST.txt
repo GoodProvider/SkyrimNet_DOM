@@ -1,0 +1,8 @@
+141225 2026-11-27 08:13:16 C:\Users\bhuff\OneDrive\Documents\my games\Skyrim Special Edition\Logs\Script\Papyrus.1.log -> Papyrus.1.log
+691306 2026-11-27 08:13:41 C:\Users\bhuff\OneDrive\Documents\my games\Skyrim Special Edition\SKSE\SkyrimNet.2026-11-27_16-08-16.log -> SkyrimNet.2026-11-27_16-08-16.log
+189628 2026-11-27 08:24:53 C:\Users\bhuff\OneDrive\Documents\my games\Skyrim Special Edition\Logs\Script\Papyrus.0.log -> session-0823-Papyrus.0.log
+2888 2026-11-27 08:24:53 C:\Users\bhuff\OneDrive\Documents\my games\Skyrim Special Edition\SKSE\SkyrimNet_DOM.log -> session-0823-SkyrimNet_DOM.log
+53568 2026-11-27 08:24:54 C:\Users\bhuff\OneDrive\Documents\my games\Skyrim Special Edition\SKSE\Magelight.log -> session-0823-Magelight.log
+MISSING (overwritten 08:22) SkyrimNet_DOM.log and Magelight.log of the 08:11-08:13 freeze session; quoted in checkpoint-06
+NOTE freeze session = Papyrus.1.log + SkyrimNet.2026-11-27_16-08-16.log; session-0823-* = later 08:23 session
+NOTE GS_SLAL SE (enabled in profiles 'SkyrimNet DOM'/'SkyrimNet SexLab') is a SexLab scene pack (GS_Normal01_*), not GS Poses (GS1..GS489)

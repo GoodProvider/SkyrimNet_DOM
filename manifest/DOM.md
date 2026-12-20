@@ -85,49 +85,11 @@ Fleeing actors: wheels no-op (`DOMCore.IsFleeing`). Omit via combat/flee when a 
 
 ## TargetMenu (unified left column)
 
-One JSON file each under `SKSE/Plugins/SkyrimNet_SexLab/webui/TargetMenu/Actor/options/` (this repo overlays into SexLab’s Data path). Each root has `"source": "dom"` and `"requiresPlugin": "SkyrimNet_DOM.esp"`. Non-`sexlab` sources render as a 50% badge in the upper left above the option. **Status is not a row. Group is not a row.**
+**Actor menu: one button (2026-11-29).** `TargetMenu/Actor/options/0800_dom_options.json` is a single `papyrus` leaf, **DOM options**, which calls `SkyrimNet_DOM_Menu.TM_OpenWheel(speaker, target)` with `closeWebUI: true`. It opens the DOM hotkey wheel (`Data/Magelight/SkyrimNet_DOM/views/wheel/index.html`) on the overlay's actor, or on All Slaves when the overlay focus is All Slaves. The wheel's title is an actor pulldown in DOM's model: All Slaves / All Trainers, then Slave X / Trainer X cells, and others by name. Each choice has its own root ring (checkpoint-09). SexLab queues the Papyrus call and then hides its overlay, so `TM_OpenWheel` waits up to 3 s for Magelight UI mode to be released before `WheelOpenFor`. The wheel's rings replace the old order / abuse / training / restrain / clothes / management / trainees / services / sack pulldowns (`0800_dom_order.json` … `0880_dom_sack.json`, removed together with their generator `tools/_gen_webui_wheels.py`; see git history). The ring tree is in `checkpoints/2026-11-19-wheel/wheels.md`. The wheel runs the same `TM_*` entry points, so narration and DomObedience gating are unchanged.
 
-Speaker is always the player. Target is `currentActor`, or `None` for All Slaves.
+The root has `"source": "dom"` and `"requiresPlugin": "SkyrimNet_DOM.esp"`. Non-`sexlab` sources render as a 50% badge in the upper left above the option.
 
-Child wheels are nested TargetMenu nodes `{ "type": "pulldown", "layout": "buttons" }` (SexLab ParameterPanel). Live lists use `WebUI_PushCascadeChoices` (not catalog JSON). Actor pickers use `"optionsFrom": "nearby_actors"`.
-
-**Order DN (DomObedience):** gated `TM_*` leaves call `SkyrimNet_DOM_Obedience.TryOrder` (native catalog + silent `WillObey(..., do_msg=false)`). Refuse DN: `{slave} refuses {superior}'s command to {action}.` plus `RegisterEvent("Reason to Punish", …)` without a second `AddNextPunishmentReason`. Obey DN: `{superior} orders {slave} to {action}.` (same phrasing as ungated `OrderNarration`; DirectNarration source=superior, target=slave) plus `RegisterObeyCommand`. Group / All Slaves rolls **per slave**. Ungated leaves (strip, rape, restrain, inspect, kiss, punish, praise, social `SpeakAsPlayer`, inventory) still use `OrderNarration` (`{player} orders {name|the slaves} to {action}.`). DOM consensual `panel: scene_start` (training/services sex) and Scene Creator handoff with `_source: dom` gate via `TryOrder` / `WebUI_StartScene_*` then SexLab StageStart DN. Sex action strings are `FormatSexCommand` (`have vaginal sex with {partner}`), not style+tags. SexLab root sex (`0110_sex.json`, under Custom) and rape stay ungated (`_source: sexlab`). While skip is armed (~4s), Ext2 / `OnNotificationSent` order DNs are dropped; SexLab StageStart DN is never on that path. **DOM leash is not in this overlay** — SkyrimNet_Leashed owns leash UI. All bondage lives under **restrain**. Do not call `DOMDo*Menu` / `ShowDOM*` / `OpenMenu()`.
-
-### `0800_dom_order.json` — order
-
-| Label | Who | Leaf | close |
-|-------|-----|------|-------|
-| Inventory | single slave / slaver | `DOMDoOpenInventory` | true |
-| Follow / follow: tight\|close\|short\|long | single slave / slaver, not on duty | Live label via `DOMActionFollowing` + `DOMFollowMode`. Nested buttons **tight / close / short / long** (modes 0–3) → `TM_DoFollowDistance`. Not following → label **follow**; following → **follow: {distance}**. | true on pick |
-| Follow all | All Slaves | `DOMAllOrderSlavesAndSlavers("Follow")` | true |
-| Walking | single slave / slaver, not on duty | SexLab `panel: fields` type pulldown (`applyOnChange`): walking / follow on four / follow on hands and knees → `TM_DoWalkingApply` (does **not** start follow) | true on pick |
-| Stand all | All Slaves | `DOMAllOrderSlavesAndSlavers("StandStill")` | true |
-| Wait | single slave / slaver, not on duty | `DOMDoWaitSandbox` (immediate button) | true |
-| Wait all | All Slaves | `DOMAllOrderSlavesAndSlavers("WaitHere")` | true |
-| Favor | single slave / slaver | `DOMDoFavor` | true |
-| Put in bag | single slave | `DOMDoPutInBag` | true |
-| All in bag / Open bags / Gather bags | All Slaves | `InBag` / `OutBag` / `GatherBag` | true |
-| Pose | single slave | One list: Chair, Light, Flowers, Drinks, Cute, Dance, Music, Submissive, Ass, Breasts, Pussy | true |
-| Pose all | All Slaves | `DOMAllOrderSlaves("Display")` | true |
-
-No Follow/Walking/Wait leash panels. No Order untie (restrain owns bondage). Follow distance pick starts follow if needed then `SetFollowMode` (DOM clamps 0–3). Walking type pick applies gait immediately (does not `EnterFollowPlayer`). Wait is a single leaf. Never `DOMDoFollowMe` when `behaviour == "follow_player"`. Never `DOMDoFollowMenu`.
-
-### `0810_dom_abuse.json` — abuse (Actor)
-
-| Label | Who | Leaf | close |
-|-------|-----|------|-------|
-| Praise | single slave / slaver | `TM_ListPraiseReasons` → live types → `StartPraising` | false then true |
-| Praise all | All Slaves | `DOMAllOrderSlavesAndSlavers("Praise")` | true |
-| Scold | single (+ NPC) | typed `TM_DoNamed` | true |
-| Insult / Flatter / Threaten / Promise / comfort care\|guilt\|pain\|threat\|insult | single (+ NPC insult/flatter/hug) | `TransformDialogue` then DOM leaf; **no** order DN | true |
-| comfort sex | single slave | `panel: scene_start` → `WebUI_StartScene_Comfort_Sex` (transform + mind without `Anim_Sexlab` + intent **comfort with sex**) | true on Start |
-| comfort rape | single slave | `panel: scene_start` → `WebUI_StartScene_Comfort_Rape` (transform + mind without `Anim_Sexlab` + intent **pretend to comfort by sexual assault**) | true on Start |
-| * all | All Slaves | `DOMAllOrderSlaves` (order DN) | true |
-| Upkeeping | slave / slaver / NPC | bath / look / turn / come / **Follow actor** (`nearby_actors`) / drink / mark / brand | true |
-| Punish | single slave | `TM_PunishPanelOpen` → `panel: fields` (Start + reason + method). Reasons end with **custom** (`opensText` → inline text, add-to-pulldown) and **no reason**. Method `rape` expands SexLab `scene_start` options (**no Custom**); Start → `TM_PunishRapeRecord` (mind only) then SexLab `StartScene_Nonconsensual_*`. Other methods → `TM_DoPunish` / `StartPunishing` | false then true on Start |
-| NPC extras | NPC | shower / bath me / bath you / hug / feed / walk on 4 | true |
-
-Punish reasons walk the same crying / angry / posture / `"being a bad slave"` fallbacks as `ShowDOMPunishmentMenu`, then always append **custom** and **no reason**. Punish methods come from `GetJSONNumberOfPunishmentTypes` / `GetJSONPunishmentTypeNameByIndex` (DOM punishment wheel). Do **not** call `slave.StartPunishing(..., "rape")` from WebUI — that path runs `Anim_Sexlab`; use `TM_PunishRapeRecord` + SexLab scene instead. Praise types come from `GetJSONNumberOfPraisingTypes` / `GetJSONPraisingTypeNameByIndex`.
+**Order DN (DomObedience):** gated `TM_*` leaves call `SkyrimNet_DOM_Obedience.TryOrder` (native catalog + silent `WillObey(..., do_msg=false)`). Refuse DN: `{slave} refuses {superior}'s command to {action}.` plus `RegisterEvent("Reason to Punish", …)`. Obey DN: `{superior} orders {slave} to {action}.` plus `RegisterObeyCommand`. Group / All Slaves rolls **per slave**. Do **not** call `slave.StartPunishing(..., "rape")` from UI (that path runs `Anim_Sexlab`); use `TM_PunishRapeRecord` + a SexLab scene. **DOM leash is not here**: SkyrimNet_Leashed owns leash UI. Do not call `DOMDo*Menu` / `ShowDOM*` / `OpenMenu()`.
 
 ### `TargetMenu/Scene/options/0810_dom_abuse.json` — abuse (mid-scene)
 
@@ -140,56 +102,6 @@ SexLab swaps Actor → Scene catalogs while focus is animating. Scene abuse is s
 | comfort care\|guilt\|threat\|insult | `SpeakAsPlayer` / `TM_DoNamed` | true |
 | comfort pain | `TM_ListComfortPainActions` → slap face / slap ass / twist nipple / slap breasts / custom → `TM_DoComfortByPain` (`*{speaker} comforts {target} by {painAction}*` TransformDialogue + `StartComfortingWith(..., "pain")`) | false then true |
 
-### `0820_dom_training.json` — training
-
-| Label | Who | Leaf | close |
-|-------|-----|------|-------|
-| Attention | single slave | stand / display / salute / kneel | true |
-| Attention all / Kneel all | All Slaves | `Attention` / `Kneel` | true |
-| Inspect | single slave | Front / Back / Floor / display | true |
-| Kiss | slave / slaver | Short / Love / Long / Forced / Dominant / Side / Vampire | true |
-| Masturbate (idle) | slave, not `DOMActionMasturbating`, not on duty | Standing / Kneeling / Laying → `StartScene_masturbate` | true |
-| Masturbate (active) | `DOMActionMasturbating` | Stop / Harder | true |
-| Masturbate all | All Slaves | `Masturbate` | true |
-| Sex | slave / slaver | DOM `panel: scene_start` → `WebUI_StartScene_Consensual_Two` (DomObedience then SexLab); `_source: dom` | true on Start |
-| Rape | single slave | SexLab `panel: scene_start` (`StartScene_Nonconsensual_Two_TargetVictim`, ungated) | true on Start |
-
-Do **not** nest Clothes here. Orgasm allow/deny lives on **Status**. Nested `scene_start` keeps parent pulldown (`keepNav`).
-
-### `0830_dom_restrain.json` — restrain (DOM furniture, not DD)
-
-| Label | Who | Leaf | close |
-|-------|-----|------|-------|
-| Tie | single slave | rope poses 0–6 + random (`DOMTiedUpByIndex`) | true |
-| Untie | single | `DOMDoUntie` | true |
-| Tie all | All Slaves | `DOMAllOrderSlaves("TieUp")` | true |
-| Chains / post / cage / cross / pillory / wheel | single slave | `TM_ListRestrainVariants` → `panel: fields` (Start + variant select from `restrains/{kind}.json` + random) → `*ByIndex` | false then true on Start |
-| Gag / plug | single slave | cloth / ball / ring / log; vaginal / anal plug | true |
-| Blindfold | single slave | leather–db (`GetBlindfold` 1–6) / remove / random | true |
-| Cuffing | single slave | `TM_DoRestrain` `cuff` 0–5 / `uncuff` (does **not** start follow) | true |
-
-Do not call `DOMDoTieUpMenu` / `ShowDOM*`. Do not use SexLab `panel: bondage`.
-
-### `0840_dom_clothes.json` — clothes (DOM state, not SexLab outfit)
-
-| Label | Who | Leaf | close |
-|-------|-----|------|-------|
-| You rip-off / you rip-off everything | single slave | `DOMDoRipOff` / `Interact_UndressAll` | true |
-| Order to strip / order to strip all (actor) / order to be naked / order to dress | single slave | `DOMDoStrip` / `DOMDoStripAll` / `DOMDoBeNaked` / `Dress_Execute` | true |
-| Order to re-equip inventory / order to no weapons / order to hold weapons / order to no armor / order to wear armor | single slave | `SendOrderEquipInventory` / `HoldNoWeapons` / `HoldWeapons` / `WearNoArmor` / `WearArmor` | true |
-| Group | All Slaves | `BeNaked` / `DontBeNaked` / `Strip` / `StripAll` / `EquipInventoryForced` / `StripWeapons` / `StripArmor` | true |
-
-### `0850_dom_management.json` / `0860_dom_trainees.json`
-
-Trainer hub (slaver **or** slave rank `== 2`). Management: list / set camp / travel / guard / gather / **Add trainee** / **Unload trainee** (`nearby_actors`) / unload all. Trainees: display / tie / chain / restrain / masturbate / punish / rape / orgy. `TM_DoTrainer`.
-
-### `0870_dom_services.json`
-
-NPC only: rape slave / sex with / player 3some (`panel: scene_start`) / re-equip / equip no clothes.
-
-### `0880_dom_sack.json`
-
-Open / Open and tie / Take **or** put in bag, from `TM_ListSackOptions` based on focused slave `wait_in_bag` / `the_bag_iam_in` (crosshair sack `GetVictim()` as fallback). `TM_DoSack` uses `ResolveSack`.
 
 ---
 
@@ -290,6 +202,8 @@ Trace tag: `SkyrimNet_DOM_Menu` (not `SkyrimNet_DOM_Event`).
 | `TM_PunishPanelOpen` / `TM_ListPraiseReasons` / `TM_ListPraiseTypes` | `WebUI_PushCascadeChoices` live lists / fields; punish reasons always include **custom** (`opensText`) and **no reason**; method **rape** expands scene options |
 | `TM_DoPunish(speaker, target, reason, type)` / `TM_DoPraise` | Non-rape `StartPunishing` / `StartPraising`; **no reason** uses `StartPunishingByIndex(..., 0, …)` for pain; rejects `type=rape` |
 | `TM_PunishRapeRecord(speaker, target, reason)` | Mind-only rape record (no `Anim_Sexlab`); JS then fires SexLab `StartScene_Nonconsensual_*` |
+| `TM_DoPunishEx` / `TM_PunishRapeRecordEx` / `TM_DoPraiseEx(…, customMsg)` | Bodies of the three above (which pass `""`). DOM wheel reason ring: a non-empty `customMsg` replaces the reason in the narration only (`ReasonNarration`: `X punishes Y: "…"`, cropped to `CUSTOM_MAX` 150 with `..`) |
+| `TM_DoScold(speaker, target, reason, customMsg)` | DOM wheel reason ring: `DOM_Actor.StartScolding(speaker, reason)` (punishment-reason names; `no reason` → `""`), PAH fallback `DOMDoScold`; ungated |
 | `TM_DoTrainer` / `TM_ListSackOptions` / `TM_DoSack` | trainer hub / sack by slave bag state |
 | Sex / rape / comfort sex\|rape | Training consensual sex → `WebUI_StartScene_Consensual_*` (gated); comfort sex/rape → `WebUI_StartScene_Comfort_*` (transform + mind, no DOM `Anim_Sexlab`); rape / SexLab root `0110_sex` → SexLab Actions (ungated). Scene Creator carries `_source` (`dom`\|`sexlab`) |
 
@@ -330,7 +244,7 @@ Row: `{ "formId": 123, "cells": ["Name", ...] }`. Field: `{ "id", "label", "valu
 | Status / mood / traits / feels | Status panel display |
 | Fixme (K) | out of overlay UI |
 
-Out of overlay UI: `moveKey` bone tooling, debug test-pose, diary as a panel. Sack is `0880_dom_sack.json`.
+Out of overlay UI: `moveKey` bone tooling, debug test-pose, diary as a panel. Sack is a wheel ring (crosshair on a `DOM_BurlapSack`).
 
 ---
 

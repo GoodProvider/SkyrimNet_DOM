@@ -1,0 +1,5 @@
+21549 2026-12-01 08:10:57 C:\Users\bhuff\.claude\projects\c--Skyrim-dev-mods-SkyrimNet-DOM\ee6b5765-e3ca-40e6-97e9-659346fb3a07\tool-results\toolu_019KN5CXm7GTfQR7B69bhhAd.txt -> SkyrimNet_DOM.log.excerpt.txt
+404157 2026-12-01 08:10:14 C:\Users\bhuff\OneDrive\Documents\my games\Skyrim Special Edition\Logs\Script\Papyrus.2.log -> Papyrus.2.log
+MISSING C:\Users\bhuff\OneDrive\Documents\my games\Skyrim Special Edition\SKSE\SkyrimNet_DOM.log (test session 07:57-08:10 overwritten by relaunch 08:16/08:19)
+MISSING C:\Users\bhuff\OneDrive\Documents\my games\Skyrim Special Edition\SKSE\SkyrimNet_SexLab.log (overwritten by relaunch)
+MISSING C:\Users\bhuff\OneDrive\Documents\my games\Skyrim Special Edition\SKSE\Magelight.log (overwritten by relaunch)

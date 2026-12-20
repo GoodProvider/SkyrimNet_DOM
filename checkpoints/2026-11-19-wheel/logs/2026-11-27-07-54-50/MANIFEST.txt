@@ -1,0 +1,8 @@
+203309 2026-11-27 07:50:16 C:\Users\bhuff\OneDrive\Documents\my games\Skyrim Special Edition\Logs\Script\Papyrus.0.log
+3371 2026-11-27 07:50:01 C:\Users\bhuff\OneDrive\Documents\my games\Skyrim Special Edition\SKSE\SkyrimNet_DOM.log
+120475 2026-11-27 07:50:19 C:\Users\bhuff\OneDrive\Documents\my games\Skyrim Special Edition\SKSE\Magelight.log
+1096416 2026-11-27 07:50:18 C:\Users\bhuff\OneDrive\Documents\my games\Skyrim Special Edition\SKSE\SkyrimNet.log
+NOTE SkyrimNet.log rolled after 07:39; 07:36 package lines (StartDialogue/TalkToPlayer 07:36:04.907) are quoted in checkpoint-05
+145629 2026-11-27 07:36:46 C:\Users\bhuff\OneDrive\Documents\my games\Skyrim Special Edition\Logs\Script\Papyrus.1.log
+1163011 2026-11-27 07:39:52 C:\Users\bhuff\OneDrive\Documents\my games\Skyrim Special Edition\SKSE\SkyrimNet.2026-11-27_15-33-30.log
+NOTE pose session (07:33-07:39) = Papyrus.1.log + SkyrimNet.2026-11-27_15-33-30.log; *.0/SkyrimNet.log/SkyrimNet_DOM.log/Magelight.log are the later 07:43 session. SkyrimNet_DOM.log for 07:36 was overwritten (quoted in checkpoint-05).

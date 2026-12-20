@@ -79,17 +79,21 @@ The screenshot is 2154×1231. Measurements are given as a share of screen height
 
 Slot index order for code: `0 = T, 1–7 = L1–L7, 8–14 = R1–R7, 15 = B`. An empty slot is not drawn. The F12 ring leaves L7 empty, for example.
 
-### Title
-The title shows **who the ring acts on**, the same on every nested ring. It does not show the ring's name.
+### Title (actor pulldown, checkpoint-09)
+The title shows **who the ring acts on** and is the same on every nested ring. It is a pulldown (`#picker`, a custom div grid) laid out in DOM's own model:
 
-| Target | Title |
-|---|---|
-| Your slave | `slave Mary` |
-| Trainer slave | `trainer Mary` |
-| Your slaver | `slaver Lydia` |
-| Other NPC | `Ulfric` (display name only) |
-| 👥 mode | `all slaves` |
-| Burlap sack | `sack` |
+```
+All Slaves      All Trainers
+Slave Carolyn   Trainer Carolyn     slave with is_trainer (both cells)
+Slave Mary                          slave only
+                Trainer Bob         hired slaver (DOM_Keys.DOM01)
+Lydia                               neither (spans both columns)
+```
+
+- Rows sort slave+trainer, slave, trainer, others, nearest first (`d` = `GetDistance`). Only loaded, living, non-fleeing, non-child actors are listed. Others come from `ScanCellNPCs(3000)`.
+- The crosshair actor is preselected (a slave who is also a trainer opens as Slave). With nothing in the crosshair it opens on All Slaves. On a sack the title reads `Sack`.
+- A pick sends `sel|<formId>|<role>`, and Papyrus `WheelSelect` answers `domWheelRetarget` (new kind / title / state, same actor list). The ring resets to the root.
+- Keys: Up from T, or with nothing hot, focuses the title. Enter opens the pulldown and arrows move between cells. Enter picks and Esc closes the pulldown only.
 
 ### Hub
 - **Back ring** (normal ring): the hub goes back to the parent ring. On a root ring it closes the wheel.
@@ -148,18 +152,20 @@ Examples use **Bob** (player), **Mary** and **Sue** (slaves), **Lydia** (slaver)
 
 ---
 
-## 4. Root: which ring the key opens
+## 4. Root: one ring per pulldown cell (checkpoint-09)
 
-Same routing as `DOMDoCallMenu` (DOM_Keys L825):
+Each root ring holds only the activities for its scope, and each mirrors DOM's call menu for that role. The `All slaves »` link at T is gone because the pulldown replaced it.
 
-| Crosshair | Opens | Title |
-|---|---|---|
-| Your slave | [R-Slave](#r-slave) | `slave Mary` |
-| Your slave with trainer rank (faction rank 2) | [R-Trainer](#r-trainer) | `trainer Mary` |
-| Your slaver (`DOMPlayerSlaverFaction`) | [R-Slaver](#r-slaver) | `slaver Lydia` |
-| Any other NPC | [R-NPC](#r-npc) | `Ulfric` |
-| Burlap sack | [R-Sack](#r-sack) | `sack` |
-| Nothing | [G-Slaves](#g-slaves) (👥) | `all slaves` |
+| Pulldown cell | kind | Opens | DOM menu mirrored |
+|---|---|---|---|
+| Slave X | `slave` | [R-Slave](#r-slave): T Follow, B Task (or the duty label) | `DOMDoCallMenu` slave |
+| Trainer X (hired slaver or slave trainer) | `trainer` | [R-Trainer](#r-trainer): slave trainer = trainer slots only; hired slaver = full layout with Dismiss | `ShowCallSlaverMenu` / `ShowCallTrainerMenu` (Management, Trainees) |
+| Name (neither) | `npc` | [R-NPC](#r-npc): T Abduction, Training → `npc_train` | `ShowCallNPCMenu`, `DOMDoNPCTrainingMenu` |
+| All Slaves | `gslaves` | [G-Slaves](#g-slaves), scope `slaves` (slaves only) | `DOMAllOrderSlaves` |
+| All Trainers | `gtrainers` | G-Trainers: follow, stand, wait, fight for me, praise, re-equip; gather / display / unload trainees | `DOMAllOrderSlavers` + slave trainers (`TrainersGroupOrder`) |
+| (crosshair on sack) | `sack` | [R-Sack](#r-sack) | |
+
+The tables below predate checkpoint-09 unless noted. R-Trainer is current (checkpoint-12).
 
 ### R-Slave
 Follows the checkpoint-00 example: abuse on top, slaves on the left, train on the right.
@@ -168,7 +174,7 @@ Follows the checkpoint-00 example: abuse on top, slaves on the left, train on th
                        « slave Mary »
                          👥 Slaves »
             Abuse 𖦏 »                 Praise (2 reasons) 𖦏 »
-         Status 𖦏 »                         Scold 𖦏 ▶
+         Status 𖦏 »                         Scold 𖦏 »
        Order 𖦏 »                                Punish (3 reasons) 𖦏 »
       Pose 𖦏 »               ( Back )               Train 𖦏 »
        Restrain 𖦏 »                            Inventory 𖦏 ▶
@@ -187,47 +193,37 @@ Follows the checkpoint-00 example: abuse on top, slaves on the left, train on th
 | L5 | Restrain (`Restrained: post` when restrained) | » | [Restrain](#restrain) | — | |
 | L6 | Clothes | » | [Clothes](#clothes) | — | |
 | L7 | Sex | » | [Sex](#sex-setter) with the *sex* preset | — | |
-| R1 | Praise (`n reasons`) | » | [Praise](#praise-setter) | — | |
-| R2 | Scold | ▶ | `scold,` | O | Bob scolds Mary. Mary accepts the scolding. (DOM) |
-| R3 | Punish (`n reasons`) | » | [Punish](#punish-setter) | — | |
+| R1 | Praise (`n reasons`) | » | [Reason ring](#reason-ring-scold--punish--praise) | — | |
+| R2 | Scold | » | [Reason ring](#reason-ring-scold--punish--praise) | O | Bob scolds Mary. Mary accepts the scolding. (DOM) |
+| R3 | Punish (`n reasons`) | » | [Reason ring](#reason-ring-scold--punish--praise) | — | |
 | R4 | Train | » | [Train](#train) | — | |
 | R5 | Inventory | ▶ | `inventory,` | — | (trade window) |
-| R6 | Put in bag / Untie (state) | ▶ | `bag,` or `TM_DoRestrain untie` when tied | DN | Bob orders Mary into the burlap sack. Mary crawls into the sack. / Bob unties Mary. |
+| R6 | Put in bag / Untie (state) | ▶ / » | `bag,` or, when tied, [Untie ring](#untie-ring) (one item: `Remove <item>` ▶) | DN | Bob orders Mary into the burlap sack. Mary crawls into the sack. / Bob unties Mary. |
 | R7 | Diary | ▶ | DOM `DOMDoOpenDiary` | — | |
 | B | Follow me, or `Follow: <distance>` when already following | ▶ / » | `follow,`, or [Follow](#follow) when following | DN | Bob orders Mary to follow. Mary follows Bob. |
 
 On duty (`DOMActionOnDuty`): B shows the duty title (`sl_alias.GetBehaviourTitle()`) and is disabled. Order shows only Order-to and Put in bag. This mirrors `ShowDOMOrderMenu` L1278–1296.
 
 ### R-Trainer
-Same as R-Slave except for these slots:
+`r_trainer` mirrors `ShowCallSlaverMenu` L979 (Status / Order / Speech / Physical / Management / Trainees). A **slave trainer** (`!state.hired`) gets only the trainer slots marked ★, because the rest is already on the same actor's Slave cell. A **hired slaver** gets every row. Praise and Comfort are on [NPC-Status](#npc-status) R2/R3.
 
 | Slot | Label | Kind | Does | Type | Narration |
 |---|---|---|---|---|---|
-| L3 | Management | » | [Management](#management) | — | |
-| L5 | Trainees | » | [Trainees](#trainees) | — | |
-| R6 | Restrain | » | [Restrain](#restrain) | — | |
-
-### R-Slaver
-Mirrors `ShowCallSlaverMenu` L979: Status / Order / Speech / Physical / Management / Trainees.
-
-| Slot | Label | Kind | Does | Type | Narration |
-|---|---|---|---|---|---|
-| T | 👥 Slaves | » | [G-Slaves](#g-slaves) | — | |
+| T | Follow me / `Follow: following` | ▶ / » | as R-Slave | DN | Bob orders Lydia to follow. Lydia follows Bob. |
 | L1 | Speech | » | [NPC-Abuse](#npc-abuse) | — | |
 | L2 | Status | » | [NPC-Status](#npc-status) | — | |
 | L3 | Order | » | [Order](#order) | — | |
-| L4 | Management | » | [Management](#management) | — | |
-| L5 | Trainees | » | [Trainees](#trainees) | — | |
+| L4 ★ | Management | » | [Management](#management) | — | |
+| L5 ★ | Trainees | » | [Trainees](#trainees) | — | |
 | L6 | Clothes | » | [Clothes](#clothes) | — | |
 | L7 | Sex | » | [Sex](#sex-setter) | — | |
-| R1 | Praise | » | [Praise](#praise-setter) | — | |
-| R2 | Comfort | » | [Comfort](#comfort) | — | |
+| R1 ★ | Add trainee | » | [Pick slave (not trainee)](#pickers) → `TM_DoTrainer add,<id>` | DN | Bob orders Lydia to add a trainee. |
+| R2 ★ | Remove trainee | » | [Pick trainee](#pickers) → `TM_DoTrainer unload_one,<id>` | DN | Bob orders Lydia to remove a trainee. |
 | R3 | Flatter | » | [Flatter](#flatter) | — | |
 | R4 | Physical | » | [Train](#train) | — | |
 | R5 | Inventory | ▶ | `inventory,` | — | (trade window) |
-| R6 | Dismiss slaver | ▶ | DOM `DOMDoDismiss` | DN | Bob dismisses Lydia from service as a slaver. |
+| R6 ★ | Dismiss slaver (hired slaver) / Demote trainer (slave trainer) | ▶ | DOM `DOMDoDismiss` / `TM_DoTrainer demote` → `DOM_Actor.DemoteFromSlaveMaster` | DN | Bob dismisses Lydia from service as a slaver. / Bob orders Mary to stop being a slave trainer. |
 | R7 | Diary | ▶ | `DOMDoOpenDiary` | — | |
-| B | Follow me / `Follow: <distance>` | ▶ / » | as R-Slave | DN | Bob orders Lydia to follow. Lydia follows Bob. |
 
 ### R-NPC
 Mirrors `ShowCallNPCMenu` L1040: Status / Services / Abuse / Training / Restrain / Clothes / Abduction.
@@ -388,7 +384,7 @@ Merges `ShowDOMOrderMenu` L1249 with overlay `0800_dom_order` and DOM upkeeping 
 | L2 | Wait here / `Waiting: <distance>` | ▶ / » | `wait,` / [Wait](#wait) | DN | Bob orders Mary to wait here. Mary waits. |
 | L3 | Order to (favor) | ▶ | `favor,` | DN | Bob orders Mary to do something for Bob. Mary obeys. (then vanilla favor targeting) |
 | L4 | Inventory | ▶ | `inventory,` | — | (trade window) |
-| L5 | Put in bag / Untie (state) | ▶ | `bag,` / `TM_DoRestrain untie` | DN | Bob orders Mary into the burlap sack. Mary crawls into the sack. / Bob unties Mary. |
+| L5 | Put in bag / Untie (state) | ▶ / » | `bag,` / [Untie ring](#untie-ring) | DN | Bob orders Mary into the burlap sack. Mary crawls into the sack. / Bob unties Mary. |
 | L6 | Tie up | » | [Restrain](#restrain) | — | |
 | L7 | Pose for me | » | [Pose](#pose) | — | |
 | R1 | Come here | ▶ | `come,` | DN | Bob orders Mary to come to Bob. Mary comes. |
@@ -474,15 +470,15 @@ Merges `ShowDOMAbuseMenu` L1474 with overlay `0810_dom_abuse`. When the slave is
 
 | Slot | Label | Kind | Does | Type | Narration |
 |---|---|---|---|---|---|
-| T | Punish (`n reasons`) | » | [Punish](#punish-setter) | — | |
+| T | Punish (`n reasons`) | » | [Reason ring](#reason-ring-scold--punish--praise) | — | |
 | L1 | Insult | » | [Insult](#insult) | — | |
 | L2 | Threaten | » | [Threaten](#threaten) | — | |
-| L3 | Scold | ▶ | `scold,` | O | Bob scolds Mary. Mary accepts the scolding. (DOM) |
+| L3 | Scold | » | [Reason ring](#reason-ring-scold--punish--praise) | O | Bob scolds Mary. Mary accepts the scolding. (DOM) |
 | L4 | Upkeeping | » | [Upkeeping](#upkeeping) | — | |
 | L5 | Mark slave / Unmark (state) | ◆ | `mark,` | DN | Bob marks Mary as Bob's property. Mary submits. / Bob removes Bob's mark from Mary. |
 | L6 | Brand slave / Unbrand (state) | ◆ | `brand,` | DN | Bob burns Bob's brand into Mary's flesh. Mary submits to the branding. (suppresses DOM `OnBranded`) |
 | L7 | Walk on 4 / Walk normal (state) | ◆ | `TM_DoFollow walk4,1/0` | DN | Bob orders Mary to walk on all fours. Mary drops to all fours. |
-| R1 | Praise (`n reasons`) | » | [Praise](#praise-setter) | — | |
+| R1 | Praise (`n reasons`) | » | [Reason ring](#reason-ring-scold--punish--praise) | — | |
 | R2 | Comfort | » | [Comfort](#comfort) | — | |
 | R3 | Flatter | » | [Flatter](#flatter) | — | |
 | R4 | Promise | » | [Promise](#promise) | — | |
@@ -491,22 +487,43 @@ Merges `ShowDOMAbuseMenu` L1474 with overlay `0810_dom_abuse`. When the slave is
 | R7 | Drink | » | [Drink](#drink) | — | |
 | B | Bathing | » | [Bathing](#bathing) | — | |
 
-### Punish (setter)
-DOM punishment: reason, type, then start. The overlay equivalent is `TM_PunishPanelOpen`.
+### Reason ring (Scold / Punish / Praise)
+z-plan 2026-11-30. Every option that needs a reason opens this ring first. There is no **▶ Start**: the last pick runs the action and closes the wheel.
 
 | Slot | Label | Kind | Does | Type | Narration |
 |---|---|---|---|---|---|
-| T | `Reason: <reason>` | ✎ | [Pick reason](#pickers): the slave's open punishment reasons (`TM_ListPunishReasons`), then being a bad slave, didn't obey, random, custom, no reason | — | |
-| L1–L7, R1–R7 | punishment types, in DOM JSON order (`GetJSONPunishmentTypeNameByIndex`; `pain` only for DOM slaves) | ○ | sets the type | — | |
-| B | `Style: normally` | ✎ | cycles forcefully / normally / gently (used by SexLab-backed types) | — | |
-| **HUB** | **▶ Start** | | `TM_DoPunish(speaker, target, reason, type)`. Type `rape` → SexLab scene with intent `sexual assault` (`TM_PunishRapeRecord` + [Sex](#sex-setter) start, as `SNPunish` L12000) | O | Bob punished Mary for not obeying with a whipping, leaving red angry welts across Mary's body. (DOM `OnPunished`; `rape` type: E order + SexLab DN) |
+| L1–L7, R1–R7, T | reasons: `punish_reasons` for Scold and Punish (the slave's open punishment reasons, crying / being angry, being a bad slave, didn't obey, no reason), `praise_reasons` for Praise. 15 per page | ▶ / » | Scold: runs `scold\|reason\|custom`. Punish / Praise: opens the [Method ring](#method-ring). Praise with one type runs `praise\|reason\|type\|custom` | O | see below |
+| B | `More (n/m)` | ✎ | next page of reasons | — | |
+| **HUB** | `custom` / `message` (`custom ✓` once set) | ✎ | opens the **custom message** dialog: text field, Accept, Reject. Accept keeps the text and goes back to this ring (empty Accept clears it). Reject / Esc keeps the old text | — | |
 
-### Praise (setter)
+Scold uses DOM's punishment reasons because `DOM_Mind.StartScolding` resolves the name with `GetJSONPunishmentReasonIndexByName`. `TM_DoScold` calls `DOM_Actor.StartScolding(speaker, reason)` (`no reason` → `""`, DOM picks one), with the `DOMDoScold` fallback for PAH slaves. It is ungated, like the old `named|scold`.
+
+**Custom message:** DOM still gets the picked reason. The message only replaces the reason in the narration (`ReasonNarration`): `Bob scolds Mary: "i told you not to cry"`, cropped to 150 characters with `..` (`CUSTOM_MAX`). With no message the narration is the usual `OrderNarration` (`Bob orders Mary to be scolded for crying.`).
+
+Dialog keys: the text field owns typing (letters, Backspace, Left / Right, the wheel hotkey). Enter = Accept, Esc = Reject, Down moves to the buttons, where Left / Right / Enter work.
+
+#### Pick mode (checkpoint-13)
+Every other place that asks for a DOM slave's reason opens the wheel straight on this ring (`SkyrimNet_DOM_Menu.WheelOpenReason`, open JSON `start`). The title is the question (`rape Mary for`), with no pulldown. Back / Esc closes the wheel and sends nothing.
+
+| Mode | Opened by | Reasons | Pick runs |
+|---|---|---|---|
+| `rape` | `Events.StartRapeReason` → `OpenRapeReasonList` | `punish_reasons` + `random` | `TM_DoRapeReason` |
+| `torture` | `Events.StartTortureReason` → `OpenTortureReasonList` | `punish_reasons` + `random` | `TM_DoTortureReason` |
+| `heal` | `Events.HealSlave` → `OpenHealPraiseList` | `praise_reasons` | `TM_DoHealPraise` |
+| `panel` | SkyrimNet_SexLab Punish panel: the reason pulldown's **custom** entry (`OnPunishReasonPick`, checkpoint-14) | `punish_reasons` + `random` | `SkyrimNet_DOM_API.PanelReasonPicked` → `SkyrimNet_SexLab_WebUI.Punish_Reopen` |
+
+- Payload: `reason|mode|reason|custom`. The hub reads `custom reason`, and its text replaces the picked reason. With text set and one page, **B** `▶ <text>` runs it alone.
+- The old SexLab `Choice_Open` list is the fallback when the wheel is off, already open or refused UI mode.
+- `panel`: a close without a pick reopens the Punish panel unchanged (`WheelClose`).
+- Clicks (checkpoint-14): ignored for 400 ms after the open (`freshClick`), so a game click still in flight neither picks nor closes. A click beside the ring (`#veil`) does nothing in pick mode; Esc / B / right-click cancel.
+- A second `WheelOpenReason` for the same slave and mode while one is open (or opening) is dropped as `duplicate`.
+- Labels: DOM's placeholder reason names (`undefined020`) show `punishment_reason.json`'s name (`ReasonLabel`); the value stays DOM's.
+
+### Method ring
 | Slot | Label | Kind | Does | Type | Narration |
 |---|---|---|---|---|---|
-| T | `Reason: <reason>` | ✎ | [Pick reason](#pickers) from `TM_ListPraiseReasons` | — | |
-| L1–L7, R1–R7 | praise types (`TM_ListPraiseTypes` / `GetJSONPraisingTypeNameByIndex`, including the Kiss overflow from `ShowDOMPraiseKissMenu`; `tell` only for DOM slaves) | ○ | sets the type | — | |
-| **HUB** | **▶ Start** | | `TM_DoPraise(speaker, target, reason, type)` | O | Bob praised Mary with a headpat for good behaviour. Mary shows gratitude for the praise. (DOM `OnPraised`) |
+| T | `reason: <reason>` | ✎ | back to the reason ring | — | |
+| L1–L7, R1–R7 | punishment types (`GetJSONPunishmentTypeNameByIndex`; `pain` only for DOM slaves; `rape` always) or praise types (`GetJSONPraisingTypeNameByIndex`) | ▶ | Punish: `TM_DoPunishEx(speaker, target, reason, type, custom)`. Type `rape` → `TM_PunishRapeRecordEx` + SexLab scene with intent `sexual assault` (as `SNPunish` L12000). Praise: `TM_DoPraiseEx` | O | Bob punished Mary for not obeying with a whipping, leaving red angry welts across Mary's body. (DOM `OnPunished`) / Bob praised Mary with a headpat for good behaviour. (DOM `OnPraised`) |
 
 ### Insult
 `ShowDOMInsultMenu` L6220 and overlay. All rows are O, narrated by DOM `OnInsulted`: `Bob insults Mary with <type> words. Mary shows acceptance of Bob's cruel words.`
@@ -689,7 +706,7 @@ Merges `ShowDOMTieUpMenu` L3501, `ShowDOMRestrainMenu` L3540 and overlay `0830_d
 | L4 | Cross | » | [Variant](#variant-setter) `cross` | — | |
 | L5 | Pillory | » | [Variant](#variant-setter) `pillory` | — | |
 | L6 | Wheel | » | [Variant](#variant-setter) `wheel` | — | |
-| L7 | Untie (`tied: <kind>`; only when restrained) | ▶ | `TM_DoRestrain untie` | DN | Bob frees Mary from the post. |
+| L7 | Untie (`tied: <kind>`; when restrained or wearing gear) | ▶ / » | [Untie ring](#untie-ring) | DN | Bob frees Mary from the post. |
 | R1 | Bondage (`3 devices worn`) | » | [Bondage](#bondage-setter) | — | |
 | R2 | DOM gear (only when Devious Devices is missing) | » | [Gear](#gear) | — | |
 | R3 | Jail | » | [Jail](#jail) | — | |
@@ -797,6 +814,7 @@ Merges `ShowDOMStatusMenu` L1676 and the status hotkeys.
 | R4 | DOM Debug | ▶ | opens the SexLab overlay on the DOM Debug view | — | |
 | R5 | Diary | ▶ | `DOMDoOpenDiary` | — | |
 | R6 | Fix me | ▶ | `DOMDoFixMe` | — | |
+| R7 | `Trainer: ON/OFF` | ◆ | `TM_DoTrainer promote / demote` → `DOM_Actor.PromoteToSlaveMaster` / `DemoteFromSlaveMaster` | DN | Bob orders Mary to become a slave trainer. |
 
 (Revision 1 had DOM Info and DOM Debug both on R3. Debug, Diary and Fix me now move down one slot each.)
 
@@ -810,8 +828,6 @@ Trainers and slavers. `ShowDOMTrainerManagementMenu` L9484 and overlay `0850_dom
 | L2 | Go to base camp / `Travelling` | ▶ / » | `TM_DoTrainer travel` / Travel ring: wait, punish, guard, sex, escort (`ShowDOMTravelMenu` L7724) | DN | Bob orders Lydia to go to base camp. Lydia sets off. |
 | L3 | Guard here / `Guarding` | ◆ | `TM_DoTrainer guard` | DN | Bob orders Lydia to guard this place. Lydia takes up guard. |
 | R1 | Gather trainees | ▶ | `TM_DoTrainer gather` | DN | Bob orders Lydia to gather the trainees. Lydia rounds them up. |
-| R2 | Add trainee | » | [Pick slave (not trainee)](#pickers) → `TM_DoTrainer add,<id>` | DN | Bob hands Mary over to Lydia for training. |
-| R3 | Unload trainee | » | [Pick trainee](#pickers) → `TM_DoTrainer unload,<id>` | DN | Bob takes Mary back from Lydia's training. |
 | R4 | Unload all trainees | ▶ | `TM_DoTrainer unload_all` | DN | Bob takes all trainees back from Lydia. |
 
 ### Trainees
@@ -838,20 +854,20 @@ Trainers and slavers. `ShowDOMTrainerManagementMenu` L9484 and overlay `0850_dom
 | L3 | Mood ▶ | `DOMDOMood` | — | |
 | L4 | Status ▶ | `DOMDoStatus` | — | |
 | R1 | Open inventory ▶ | `DOMDoOpenInventory` | — | |
-| R2 | Praise » | [Praise](#praise-setter) | — | |
+| R2 | Praise » | [Reason ring](#reason-ring-scold--punish--praise) | — | |
 | R3 | Comfort / Flatter » | [Comfort](#comfort) / [Flatter](#flatter) | — | |
-| R4 | Dismiss slaver (slaver) ▶, or Ransom slave / Abduction / Recruit slaver (NPC) ▶ | as R-Slaver R6 / R-NPC R2, L4, R1 | DN / O | as those rows |
+| R4 | Dismiss slaver (slaver) ▶, or Ransom slave / Abduction / Recruit slaver (NPC) ▶ | as R-Trainer R6 / R-NPC R2, L4, R1 | DN / O | as those rows |
 
 ### NPC-Abuse
 `ShowDOMNPCAbuseMenu` L1420.
 
 | Slot | Label | Does | Type | Narration |
 |---|---|---|---|---|
-| L1 | Punish » | [Punish](#punish-setter) | — | |
+| L1 | Punish » | [Reason ring](#reason-ring-scold--punish--praise) | — | |
 | L2 | Upkeeping » | [Upkeeping](#upkeeping) | — | |
 | L3 | Insult » | [Insult](#insult) | — | |
 | L4 | Feed ▶ | `feed,` | DN | Bob feeds Ulfric. Ulfric eats. |
-| R1 | Praise » | [Praise](#praise-setter) | — | |
+| R1 | Praise » | [Reason ring](#reason-ring-scold--punish--praise) | — | |
 | R2 | Hug ▶ | SexLab `TM_Hug` | DN | Bob hugs Ulfric. (SexLab) |
 | R3 | Flatter » | [Flatter](#flatter) | — | |
 | R4 | `Walk on 4 / Walk normal` ◆ | `TM_DoFollow walk4,1/0` | DN | Bob orders Ulfric to walk on all fours. Ulfric drops to all fours. |
@@ -936,11 +952,11 @@ VR and gamepad support is built in but **untested; players test it**. Nothing he
 
 | Source | Covered by |
 |---|---|
-| `ShowCallSlaveMenu` / `…Trainer` / `…Slaver` / `…NPC` / `…Group` | R-Slave / R-Trainer / R-Slaver / R-NPC / G-Slaves |
+| `ShowCallSlaveMenu` / `…Trainer` / `…Slaver` / `…NPC` / `…Group` | R-Slave / R-Trainer / R-Trainer / R-NPC / G-Slaves |
 | `ShowDOMOrderMenu`, Following 1/2, Standing, Waiting 1/2 | Order, Follow, Stand, Wait, Walking |
 | `ShowDOMAbuseMenu`, `ShowDOMNPCAbuseMenu` | Abuse, NPC-Abuse |
-| `ShowDOMPunishmentTypeMenu` / `ShowDOMPunishmentMenu` | Punish setter |
-| `ShowDOMPraiseTypeMenu` / `ShowDOMPraiseKissMenu` / `ShowDOMPraiseMenu` | Praise setter |
+| `ShowDOMPunishmentTypeMenu` / `ShowDOMPunishmentMenu` | Reason ring → Method ring |
+| `ShowDOMPraiseTypeMenu` / `ShowDOMPraiseKissMenu` / `ShowDOMPraiseMenu` | Reason ring → Method ring |
 | `ShowDOMInsultMenu`, `…Threaten…`, `…Comfort…`, `…Flatter…`, `…Promise…` | Insult, Threaten, Comfort, Flatter, Promise |
 | `ShowDOMUpkeepingMenu`, `ShowDOMBathingMenu`, `ShowDOMDrinkMenu` | Upkeeping, Bathing, Drink |
 | `ShowDOMStatusMenu`, `ShowDOMTaskMenu`, `ShowJailMenu` | Status, Task, Jail |
@@ -996,3 +1012,14 @@ VR and gamepad support is built in but **untested; players test it**. Nothing he
 - **Q-N5 · Gamepad and VR open:** what should open the wheel on a gamepad (a chord such as LB + RB?) and in VR (a Magelight controller chord)? The Magelight manifest's chord format still needs reading in its docs (`github.com/Severause/MagelightUI`).
 - **Q-N6 · Scene Creator entry point:** SkyrimNet_SexLab needs a call that opens its overlay on the `scene_creator` panel with a seeded cast and intent, the way the wheel opens DOM Info. Check whether one exists in `SkyrimNet_SexLab_WebUI`, or add one.
 - **Q-N7 · Indexes still unchecked** (carried over): `SetFollowMode` / `SetWaitMode` modes (`DOMDoFollowMenu` L7760, `…2` L7810) and the `DOMDoWork` order (L8611).
+
+### Untie ring
+
+Opened by Untie when the slave wears more than one item (`state.gear`, `SkyrimNet_DOM_Menu.UntieGear`). With one item, Untie is `Remove <item>` and runs at once.
+
+| Slot | Label | Kind | Runs |
+|------|-------|------|------|
+| T | `Remove: gag, cuffs` | — | what Remove takes off |
+| L2 / L3 / L4 | Restraints / Gag / Blindfold `: ON/OFF` | toggle | |
+| R2 / R3 / R4 | Cuffs / Anal plug / Vaginal plug `: ON/OFF` | toggle | |
+| hub | ▶ Remove | ▶ | `restrain\|untie\|<csv>` → `TM_DoUntieItems` → "Bob orders Mary to have the gag and the cuffs removed." |

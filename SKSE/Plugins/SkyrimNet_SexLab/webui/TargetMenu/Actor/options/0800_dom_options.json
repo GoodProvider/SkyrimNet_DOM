@@ -1,11 +1,11 @@
 {
   "type": "papyrus",
-  "label": "sack",
+  "label": "DOM options",
   "plugin": "SkyrimNet_DOM.esp",
   "questFormId": "0x800",
   "scriptName": "SkyrimNet_DOM_Menu",
-  "executionFunctionName": "TM_ListSackOptions",
-  "closeWebUI": false,
+  "executionFunctionName": "TM_OpenWheel",
+  "closeWebUI": true,
   "parameterMapping": [
     {
       "type": "speaker",

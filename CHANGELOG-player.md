@@ -11,6 +11,18 @@ Requires SkyrimNet 0.25.0+ (Beta 25), SkyrimNet_SexLab 0.37.2+ and Magelight UI 
 ### Cuddles comfort slaves
 - A SkyrimNet_SexLab cuddle, comfort, affection or hug scene with a slave now counts as DOM comfort (care), once per scene. That includes "Cuddle after sex". The slave can still reject it. Setting (dashboard, Praise): "Cuddles comfort slaves"
 ### DOM wheel (hotkey)
+- Fixed: whipping a slave while their Reason ring was still waiting could make Diary of Mine order them to masturbate (or pose, strip, work...) before you picked a reason. Until you pick, the punishment now uses a reason Diary of Mine doesn't turn into an order. Esc keeps that reason
+- A slave masturbating for Diary of Mine no longer gets SkyrimNet_SexLab masturbation scenes started on top. Needs the next SkyrimNet_SexLab release
+- Make a slave a trainer from the wheel: Slave → Status → **Trainer: ON/OFF**. Then the Trainer ring has **Add trainee** and **Remove trainee**, each with a list of slaves. A slave trainer's Trainer ring shows only trainer options, without repeating their slave options
+- Fixed: **Remove trainee** stayed on "loading..." forever
+- Every time you pick a reason for a slave, the wheel's Reason ring now opens: when you rape or torture a slave outside a DOM scene, when you heal a slave, and for the reason on SkyrimNet_SexLab's Punish panel. It lists the same reasons, plus "random". The centre button takes your own reason. Esc works like closing the old list (the Punish panel comes back unchanged). Without Magelight UI, or with the wheel turned off, you get the old list. The Punish panel part needs the next SkyrimNet_SexLab release
+- SkyrimNet_SexLab's Punish panel keeps its own reason list. Only its **custom** entry opens the wheel's Reason ring, and your pick comes back into the panel
+- A click that was already on its way (like attacking with a whip) no longer closes the Reason ring or picks from it as it opens. Clicking beside a Reason ring does nothing; Esc or right-click cancels
+- Healing a slave opens the praise ring once, not twice
+- Fixed: healing a slave just as the SkyrimNet chat box opened showed the old praise list instead of the praise ring. The ring now waits until the chat closes
+- Torture or rape several slaves at once: each slave gets their own Reason ring, one after the other, instead of the old list for the second one
+- **Untie** now takes off the gag, blindfold, cuffs and plugs too, not only the rope. A slave with one item gets a **Remove <item>** button. With more, Untie opens a small ring with each item as a toggle (all on) and **Remove** in the centre, so you can leave the gag on. Removing the cuffs from a tied slave unties them too, otherwise Diary of Mine ties the arms again with a wrist rope
+- Fixed: the reason "undefined020" now shows as "refusing to masturbate" (Diary of Mine has no name for it)
 - New: press **Shift + \\** (the `|` key) to open a DOM wheel on the actor in your crosshair, or on all your slaves when nothing is there. It has every slave option from Diary of Mine, the DOM overlay and SkyrimNet_SexLab, and works without opening the SkyrimNet_SexLab overlay. The game pauses while it is open. Needs Magelight UI
 - Each option shows its current state in its label, like "Respectful: ON" or "Posing: dance"
 - Each pick tells the AI what happened in one line, with the slave's outcome: "Bob orders Mary to kneel. Mary obeys." An order to all slaves is one line too: "Bob orders his slaves to kneel. Mary and Sue obey."

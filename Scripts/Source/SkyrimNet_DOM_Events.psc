@@ -221,6 +221,7 @@ int Function ScanCaptureAliases(bool narrate)
     int n = slaveManager.GetMaxActorCount()
     int i = 0
     int filled = 0
+    Bool ie_loaded = Game.GetModByName("Injury_Engine.esp") != 255
     while i < n
         DOM_Actor domActor = slaveManager.actorAliases[i] as DOM_Actor
         if domActor && domActor.GetActorRef()
@@ -230,6 +231,10 @@ int Function ScanCaptureAliases(bool narrate)
             endif
             CheckPoseChange(domActor, narrate)
             SyncLeashFollow(domActor)
+            if ie_loaded
+                ; Injury Engine: a torture of this slave waits briefly for OnInjuryTorture's punishment reason
+                StorageUtil.SetFloatValue(domActor.GetActorRef(), SkyrimNet_DOM_API.KEY_IE_REASON_EXPECTED(), Utility.GetCurrentRealTime() + 5.0)
+            endif
             if domActor.mind
                 ; stored abuser first; the owner is only the fallback (a save from before the abuser was stored)
                 SkyrimNet_DOM_API.EndStalePainPunishment(domActor.GetActorRef(), domActor, SkyrimNet_DOM_API.PainAbuserOr(domActor.GetActorRef(), domActor.mind.actor_owner))
@@ -1238,9 +1243,11 @@ Event OnInjuryTorture(Form akAttacker, Form akVictim, String source, Int hits, S
         return
     endif
     if attacker != player && !main.d_core.IsAllowedToPunish(attacker)
+        SkyrimNet_DOM_API.NarrationReasonNone(victim, attacker) ; not a punishment: Injury Engine stops waiting
         return
     endif
     if main.d_core.IsFleeing(victim)
+        SkyrimNet_DOM_API.NarrationReasonNone(victim, attacker)
         return
     endif
     DOM_Mind mind = slave.mind
@@ -1250,6 +1257,13 @@ Event OnInjuryTorture(Form akAttacker, Form akVictim, String source, Int hits, S
         mind.StartPunishingByIndex(attacker, 0, "pain")
     endif
     Bool fresh = !SkyrimNet_DOM_API.TortureReasonNamed(victim, mind)
+    if fresh
+        ; a new punishment: the old reason must not end its first narration (Injury Engine holds it for the new one)
+        StorageUtil.UnsetStringValue(victim, SkyrimNet_DOM_API.KEY_IE_REASON())
+        StorageUtil.UnsetFloatValue(victim, SkyrimNet_DOM_API.KEY_IE_REASON_TIME())
+    else
+        SkyrimNet_DOM_API.TouchNarrationReason(victim, attacker)
+    endif
     Trace("OnInjuryTorture", attacker.GetDisplayName() + " -> " + victim.GetDisplayName() + " " + source + " hits:" + hits \
         + " active:" + mind.whipping_active + " reason:" + mind.whipping_reason + " trainer:" + mind.whipping_by_trainer \
         + " fresh:" + fresh)
@@ -1263,7 +1277,9 @@ EndEvent
 
 ; Panel reason (SkyrimNet_SexLab Punish), else the player's list (dom.punish.torture_choose_reason; always offers
 ; custom / no reason), else a random open reason ("being a bad slave" when none). While the list is up the punishment
-; carries that random reason (no event), so later batches don't reopen it and Esc / Close still trains on a real reason.
+; carries a provisional reason (no event), so later batches don't reopen it and Esc / Close still trains on a real
+; reason. The provisional one is never a reason DOM turns into an order (ProvisionalTortureReason): DOM acts on the
+; running reason at every hit, before the player's pick.
 Function StartTortureReason(Actor attacker, Actor victim, DOM_Mind mind)
     String reason = SkyrimNet_DOM_API.TakePanelReason(victim)
     if reason == ""
@@ -1271,7 +1287,10 @@ Function StartTortureReason(Actor attacker, Actor victim, DOM_Mind mind)
         if attacker == player && main.torture_choose_reason
             SkyrimNet_DOM_Menu menu = (self as Quest) as SkyrimNet_DOM_Menu
             if menu
+                reason = SkyrimNet_DOM_API.ProvisionalTortureReason(victim)
                 SkyrimNet_DOM_API.NameRunningPunishment(victim, mind, reason)
+                ; Injury Engine holds its start line for the pick; Esc keeps this provisional reason, so it goes out then
+                SkyrimNet_DOM_API.NarrationReasonPending(victim, attacker, SkyrimNet_DOM_API.TortureReasonSentence(attacker, victim, reason), 30.0)
                 menu.OpenTortureReasonList(attacker, victim, SkyrimNet_DOM_API.OpenPunishReasons(victim))
                 return
             endif

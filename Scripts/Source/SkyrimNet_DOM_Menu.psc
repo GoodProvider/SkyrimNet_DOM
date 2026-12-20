@@ -65,17 +65,146 @@ EndFunction
 Bool wheel_dispatching = false
 Actor wheel_target = None
 Bool wheel_group = false
+String wheel_scope = ""
 
-Function WheelBeginDispatch(Actor target, Bool group)
+; scope: "slaves" (All Slaves) | "trainers" (All Trainers) | "" (one actor). See GateOrderGroup.
+Function WheelBeginDispatch(Actor target, Bool group, String scope = "")
     wheel_dispatching = true
     wheel_target = target
     wheel_group = group
+    wheel_scope = scope
+    if group && scope == ""
+        wheel_scope = "slaves"
+    endif
 EndFunction
 
 Function WheelEndDispatch()
     wheel_dispatching = false
     wheel_target = None
     wheel_group = false
+    wheel_scope = ""
+EndFunction
+
+; The wheel's group scope while it dispatches, "" otherwise (SexLab overlay callers keep the old behaviour).
+String Function WheelGroupScope()
+    if wheel_dispatching && wheel_group
+        return wheel_scope
+    endif
+    return ""
+EndFunction
+
+; DOM's isADOMTrainer set near the player: hired slavers (DOM_Keys.DOM01) and slave trainers (DOM02 is_trainer).
+; Distance follows DOMAllOrderSlavers (10000 units). Returns a retained JArray of actors; the caller releases it.
+Int Function TrainersNear()
+    int arr = JValue.retain(JArray.object())
+    Actor player = Game.GetPlayer()
+    DOM_Keys keys = GetKeys()
+    if keys && keys.DOM01
+        int n = keys.DOM01.actorCounter
+        int i = 0
+        while i < n
+            DOM_Actor sl = keys.DOM01.GetActorByIndex(i)
+            if sl
+                Actor a = sl.GetActorRef()
+                if TrainerNear(player, a)
+                    JArray.addForm(arr, a)
+                endif
+            endif
+            i += 1
+        endwhile
+    endif
+    DOM_SlaveManager mgr = GetSlaveManager()
+    if mgr && mgr.actorAliases
+        int n = mgr.GetMaxActorCount()
+        int i = 0
+        while i < n
+            DOM_Actor sl = mgr.actorAliases[i] as DOM_Actor
+            if sl && sl.is_trainer
+                Actor a = sl.GetActorRef()
+                if TrainerNear(player, a)
+                    JArray.addForm(arr, a)
+                endif
+            endif
+            i += 1
+        endwhile
+    endif
+    return arr
+EndFunction
+
+Bool Function TrainerNear(Actor player, Actor a)
+    return a && a != player && !a.IsDead() && a.Is3DLoaded() && !IsFleeingActor(a) && player.GetDistance(a) <= 10000.0
+EndFunction
+
+; All Trainers group order. Not DOMDoActionActor: with no DOM_Actor it falls back to DOMAllOrderSlaves.
+; Mirrors DOMAllOrderSlavers (is_group_order, no obedience roll) but calls DoOrder directly: RegisterForOrder only
+; subscribes when DOM's sendDOMOrders is on, and the order would then wait for DOMSendEvt.sendDOMOrder.
+Function TrainersGroupOrder(Actor speaker, String eventName, String type, String desc)
+    int arr = TrainersNear()
+    int n = JArray.count(arr)
+    Actor player = Game.GetPlayer()
+    int sent = 0
+    int i = 0
+    while i < n
+        Actor a = JArray.getForm(arr, i) as Actor
+        DOM_Actor sl = SlaveOf(a)
+        if sl
+            sl.is_group_order = true
+            sl.DoOrder(player, eventName, type, false)
+            sent += 1
+        endif
+        i += 1
+    endwhile
+    JValue.release(arr)
+    Trace("TrainersGroupOrder", eventName + " type=" + type + " trainers=" + sent)
+    if sent == 0
+        Debug.Notification("No trainers nearby")
+        return
+    endif
+    TrainersNarration(speaker, desc)
+EndFunction
+
+; OrderNarration says "the slaves" for a group; the All Trainers ring addresses the trainers.
+Function TrainersNarration(Actor speaker, String orderDesc)
+    if !speaker
+        speaker = Game.GetPlayer()
+    endif
+    SkyrimNet_SexLab_Utilities.DirectNarration(speaker.GetDisplayName() + " orders the trainers to " + orderDesc + ".", speaker, None)
+EndFunction
+
+; All Trainers ring: trainer management on every trainer (gather | display | unload_all).
+Function TM_TrainersAll(Actor speaker, String kind)
+    DOM_Keys keys = GetKeys()
+    if !keys
+        Trace("TM_TrainersAll", "d_keys is None")
+        return
+    endif
+    int arr = TrainersNear()
+    int n = JArray.count(arr)
+    int i = 0
+    while i < n
+        Actor a = JArray.getForm(arr, i) as Actor
+        if kind == "gather"
+            keys.DOMDoGatherTrainees(a)
+        elseif kind == "display"
+            keys.DOMDoDisplayTrainees(a)
+        elseif kind == "unload_all"
+            keys.DOMDoUnloadTrainees(a)
+        endif
+        i += 1
+    endwhile
+    JValue.release(arr)
+    Trace("TM_TrainersAll", kind + " trainers=" + n)
+    if n == 0
+        Debug.Notification("No trainers nearby")
+        return
+    endif
+    String desc = "gather their trainees"
+    if kind == "display"
+        desc = "display their trainees"
+    elseif kind == "unload_all"
+        desc = "unload all their trainees"
+    endif
+    TrainersNarration(speaker, desc)
 EndFunction
 
 Actor Function FocusActor()
@@ -124,6 +253,38 @@ Function OrderNarration(Actor speaker, Actor target, String orderDesc)
     endif
     String msg = speaker.GetDisplayName()+" orders "+who+" to "+orderDesc+"."
     ; source=superior, target=slave — slave-as-source makes SkyrimNet attribute the order to the focus actor
+    SkyrimNet_SexLab_Utilities.DirectNarration(msg, speaker, target)
+    if target
+        Obey(speaker, target, orderDesc)
+        if SkyrimNet_DOM_Obedience.NativeReady()
+            SkyrimNet_DOM_Native.ArmReacted(target, SkyrimNet_DOM_Obedience.REACTED_MS())
+        endif
+    endif
+EndFunction
+
+; Wheel reason ring: with a custom message the LLM hears the player's words instead of the reason
+; ("Player scolds Lydia: "i told you not to cry""). Empty custom = OrderNarration as before.
+Int Function CUSTOM_MAX() global
+    return 150
+EndFunction
+
+String Function CropText(String s, Int n) global
+    if StringUtil.GetLength(s) <= n
+        return s
+    endif
+    return StringUtil.Substring(s, 0, n - 2) + ".."
+EndFunction
+
+Function ReasonNarration(Actor speaker, Actor target, String orderDesc, String verb, String customMsg)
+    if customMsg == ""
+        OrderNarration(speaker, target, orderDesc)
+        return
+    endif
+    if !speaker
+        speaker = Game.GetPlayer()
+    endif
+    String msg = speaker.GetDisplayName() + " " + verb + " " + TargetName(target) + ": \"" + CropText(customMsg, CUSTOM_MAX()) + "\""
+    Trace("ReasonNarration", msg)
     SkyrimNet_SexLab_Utilities.DirectNarration(msg, speaker, target)
     if target
         Obey(speaker, target, orderDesc)
@@ -429,6 +590,14 @@ Function GateOrderGroup(Actor speaker, DOM_Keys keys, String kind, String action
     String desc = GroupOrderDesc(speaker, eventName, type)
     if desc == ""
         desc = actionDesc
+    endif
+    ; Wheel pulldown scope: All Slaves reaches slaves only, All Trainers reaches DOM's trainer set only.
+    String scope = WheelGroupScope()
+    if scope == "trainers"
+        TrainersGroupOrder(speaker, eventName, type, desc)
+        return
+    elseif scope == "slaves"
+        slavers = false
     endif
     if kind == "" || !SkyrimNet_DOM_Obedience.NativeReady()
         if slavers
@@ -2176,8 +2345,9 @@ Function TM_DoRestrainEx(Actor speaker, Actor target, String kind, String flag, 
     int idx = FurnitureIndex(flag)
     String orderDesc = kind
     if kind == "untie"
-        keys.DOMDoUntie(target)
-        orderDesc = "be untied"
+        ; flag: the Untie ring's item CSV (tie,gag,blind,cuffs,plugA,plugV); "" = every item the slave has.
+        TM_DoUntieItems(speaker, target, flag)
+        return
     elseif kind == "tie"
         keys.DOMTiedUpByIndex(target, idx, doGag, doBlind)
         orderDesc = "be tied"
@@ -2255,6 +2425,159 @@ Function TM_DoRestrainEx(Actor speaker, Actor target, String kind, String flag, 
     OrderNarration(speaker, target, orderDesc)
 EndFunction
 
+; Items Untie can take off this slave, as a CSV in removal order: tie, gag, blind, cuffs, plugA, plugV.
+; DOM's flags plus the worn ZaZ items (a gag or cuffs left by a tie-up whose MCM remove toggle was off).
+String Function UntieGear(Actor target, DOM_Actor da)
+    if !da || !target
+        return ""
+    endif
+    DOM_Keys keys = GetKeys()
+    DOM_ZAZ zaz = None
+    if keys
+        zaz = keys.DOMZaz
+    endif
+    String s = ""
+    if da.is_restrained || da.IsTied()
+        s += ",tie"
+    endif
+    if da.has_mouth_gag || (zaz && zaz.GetEquippedGag(target))
+        s += ",gag"
+    endif
+    if da.has_blindfold || (zaz && zaz.GetEquippedBlindfold(target))
+        s += ",blind"
+    endif
+    if da.IsCuffed() || (zaz && zaz.GetEquippedCuffs(target))
+        s += ",cuffs"
+    endif
+    if da.has_plug_anal
+        s += ",plugA"
+    endif
+    if da.has_plug_vaginal
+        s += ",plugV"
+    endif
+    if s == ""
+        return ""
+    endif
+    return StringUtil.Substring(s, 1)
+EndFunction
+
+String Function UntieItemLabel(String id) global
+    if id == "tie"
+        return "restraints"
+    elseif id == "gag"
+        return "gag"
+    elseif id == "blind"
+        return "blindfold"
+    elseif id == "cuffs"
+        return "cuffs"
+    elseif id == "plugA"
+        return "anal plug"
+    elseif id == "plugV"
+        return "vaginal plug"
+    endif
+    return id
+EndFunction
+
+Bool Function CsvHas(String csv, String id) global
+    return StringUtil.Find("," + csv + ",", "," + id + ",") >= 0
+EndFunction
+
+; Untie ring (and the single Untie button): take off each picked item the slave still has. items: CSV of
+; tie,gag,blind,cuffs,plugA,plugV; "" = all. Each step re-checks its item, so ExitTieUp's own MCM removals
+; (removeGagToggle / removeBlindfoldToggle / removeCuffsToggle) never cause a second removal.
+Function TM_DoUntieItems(Actor speaker, Actor target, String items)
+    DOM_Actor da = SlaveOf(target)
+    if !da
+        GetKeys().DOMDoUntie(target)
+        OrderNarration(speaker, target, "be untied")
+        return
+    endif
+    Actor player = Game.GetPlayer()
+    String have = UntieGear(target, da)
+    if items == "" || items == "all"
+        items = have
+    endif
+    ; A tie-up's arm rope is DOM's equipped_cuffs. Taking it off while DOM still has the slave "tied" makes
+    ; DOM's tied loop (DOM_Actor tied.OnBehaviourUpdateGameTime "tied but has no cuffs") EnterWait, and the
+    ; behaviour change (SetPrevPoseState keep-cuffs -> Anim_IdleReset -> Anim_BoundStartBack) re-ropes the
+    ; arms with Wrist Rope. So cuffs on a tied slave take the tie with them (the loop exits the tie first).
+    if CsvHas(items, "cuffs") && !CsvHas(items, "tie") && da.IsTied()
+        items = "tie," + items
+        Trace("TM_DoUntieItems", TargetName(target) + " cuffs implies tie (DOM re-ropes a tied slave without cuffs)")
+    endif
+    Trace("TM_DoUntieItems", TargetName(target) + " picked=" + items + " has=" + have + " body=" + WornBodyName(target))
+    String done = ""
+    String[] order = StringUtil.Split("tie,gag,blind,cuffs,plugA,plugV", ",")
+    Int i = 0
+    while i < order.Length
+        String id = order[i]
+        if CsvHas(items, id) && CsvHas(UntieGear(target, da), id)
+            if id == "tie"
+                ; ExitTieUpIfTied does nothing for an on-duty slave; is_restrained clears through DOM's behaviour
+                ; state change, so it isn't read back here (the left= trace shows what stayed on).
+                da.ExitTieUpIfTied(player)
+            elseif id == "gag"
+                da.ExitGagged(player)
+            elseif id == "blind"
+                da.ExitBlindfolded(player)
+            elseif id == "cuffs"
+                da.ExitCuffed(player)
+                da.RemoveCuffs(player)
+            elseif id == "plugA"
+                da.ExitPlugged(player, false)
+            elseif id == "plugV"
+                da.ExitPlugged(player, true)
+            endif
+            done += "," + id
+        endif
+        i += 1
+    endwhile
+    Trace("TM_DoUntieItems", TargetName(target) + " removed=" + done + " left=" + UntieGear(target, da) + " body=" + WornBodyName(target))
+    if done == ""
+        return
+    endif
+    String[] ids = StringUtil.Split(StringUtil.Substring(done, 1), ",")
+    String desc = ""
+    i = 0
+    while i < ids.Length
+        if i > 0
+            if i == ids.Length - 1
+                desc += " and "
+            else
+                desc += ", "
+            endif
+        endif
+        desc += "the " + UntieItemLabel(ids[i])
+        i += 1
+    endwhile
+    OrderNarration(speaker, target, "have " + desc + " removed")
+    ; Late check: DOM's behaviour loop / other mods (DD, VRTE) act seconds after our removals. Shows whether
+    ; anything re-cuffs or strips the slave once Untie is done.
+    Utility.Wait(8.0)
+    Form cuffsNow = None
+    DOM_Keys keys = GetKeys()
+    if keys && keys.DOMZaz
+        cuffsNow = keys.DOMZaz.GetEquippedCuffs(target)
+    endif
+    String cuffsName = "none"
+    if cuffsNow
+        cuffsName = cuffsNow.GetName()
+    endif
+    Trace("TM_DoUntieItems", TargetName(target) + " late left=" + UntieGear(target, da) + " body=" + WornBodyName(target) + " cuffs=" + cuffsName)
+EndFunction
+
+; Name of the slave's worn body (slot 32) item, or "none". Untie traces use it to time any stripping.
+String Function WornBodyName(Actor target) global
+    if !target
+        return "none"
+    endif
+    Form body = target.GetWornForm(0x00000004)
+    if !body
+        return "none"
+    endif
+    return body.GetName()
+EndFunction
+
 Function TM_DoSex(Actor speaker, Actor target)
     SkyrimNet_DOM_Actions act = GetActions()
     if !act || !target
@@ -2306,6 +2629,11 @@ Function TM_DoMasturbate(Actor speaker, Actor target, String kind)
 EndFunction
 
 Function TM_DoPunish(Actor speaker, Actor target, String reason, String type)
+    TM_DoPunishEx(speaker, target, reason, type, "")
+EndFunction
+
+; custom: wheel reason-ring message; replaces the reason in the narration only (DOM still gets reason).
+Function TM_DoPunishEx(Actor speaker, Actor target, String reason, String type, String customMsg)
     if !target
         Trace("TM_DoPunish", "missing target")
         return
@@ -2344,7 +2672,7 @@ Function TM_DoPunish(Actor speaker, Actor target, String reason, String type)
                 mind.current_punishment_reason_name = "no reason"
             endif
         endif
-        OrderNarration(speaker, target, "be punished for no reason")
+        ReasonNarration(speaker, target, "be punished for no reason", "punishes", customMsg)
         return
     endif
     slave.StartPunishing(speaker, reason, type)
@@ -2360,11 +2688,15 @@ Function TM_DoPunish(Actor speaker, Actor target, String reason, String type)
             mind.current_punishment_reason_name = reason
         endif
     endif
-    OrderNarration(speaker, target, "be punished for "+reason)
+    ReasonNarration(speaker, target, "be punished for "+reason, "punishes", customMsg)
 EndFunction
 
 ; Mind-only rape punish record (no Interact_Punish / Anim_Sexlab). JS then starts SexLab scene.
 Function TM_PunishRapeRecord(Actor speaker, Actor target, String reason)
+    TM_PunishRapeRecordEx(speaker, target, reason, "")
+EndFunction
+
+Function TM_PunishRapeRecordEx(Actor speaker, Actor target, String reason, String customMsg)
     if !target
         Trace("TM_PunishRapeRecord", "missing target")
         return
@@ -2391,7 +2723,7 @@ Function TM_PunishRapeRecord(Actor speaker, Actor target, String reason)
         mind.StartPunishingByIndex(speaker, 0, "rape")
         mind.current_punishment_reason = 0
         mind.current_punishment_reason_name = "no reason"
-        OrderNarration(speaker, target, "be punished for no reason")
+        ReasonNarration(speaker, target, "be punished for no reason", "punishes", customMsg)
         return
     endif
     mind.StartPunishing(speaker, reason, "rape")
@@ -2406,10 +2738,14 @@ Function TM_PunishRapeRecord(Actor speaker, Actor target, String reason)
             mind.whipping_reason_name = reason
         endif
     endif
-    OrderNarration(speaker, target, "be punished for "+reason)
+    ReasonNarration(speaker, target, "be punished for "+reason, "punishes", customMsg)
 EndFunction
 
 Function TM_DoPraise(Actor speaker, Actor target, String reason, String type)
+    TM_DoPraiseEx(speaker, target, reason, type, "")
+EndFunction
+
+Function TM_DoPraiseEx(Actor speaker, Actor target, String reason, String type, String customMsg)
     if !target
         Trace("TM_DoPraise", "missing target")
         return
@@ -2426,7 +2762,42 @@ Function TM_DoPraise(Actor speaker, Actor target, String reason, String type)
         type = "tell"
     endif
     slave.StartPraising(speaker, reason, type)
-    OrderNarration(speaker, target, "accept praise for "+reason)
+    ReasonNarration(speaker, target, "accept praise for "+reason, "praises", customMsg)
+EndFunction
+
+; Wheel reason ring Scold. DOM scolds with a punishment-reason name (DOM_Mind.StartScolding);
+; "no reason" passes "" so DOM picks one. Ungated, like TM_DoNamed scold (NamedOrderKind "").
+Function TM_DoScold(Actor speaker, Actor target, String reason, String customMsg)
+    if !target
+        Trace("TM_DoScold", "missing target")
+        return
+    endif
+    if IsFleeingActor(target)
+        return
+    endif
+    if !speaker
+        speaker = Game.GetPlayer()
+    endif
+    String r = reason
+    if r == "no reason" || r == "custom"
+        r = ""
+    endif
+    Trace("TM_DoScold", "reason=" + reason + " custom=" + (customMsg != "") + " target=" + target.GetDisplayName())
+    DOM_Actor slave = SlaveOf(target)
+    if slave
+        slave.StartScolding(speaker, r)
+    else
+        ; PAH slaves: DOM_Keys handles them, without a reason.
+        DOM_Keys keys = GetKeys()
+        if keys
+            keys.DOMDoScold(target)
+        endif
+    endif
+    String desc = "be scolded"
+    if r != ""
+        desc = "be scolded for " + r
+    endif
+    ReasonNarration(speaker, target, desc, "scolds", customMsg)
 EndFunction
 
 Function AddReasonChoice(int opts, String reason)
@@ -2655,7 +3026,10 @@ int Function PraiseReasonList(DOM_Mind sl_mind)
     int i = 0
     while i < n
         String reason = sl_mind.GetNextPraiseReason(i)
-        if reason != fallback
+        ; DOM's PraisingReasons.json placeholders ("undefined006") have no name to show
+        if StringUtil.Find(reason, "undefined") == 0
+            Trace("PraiseReasonList", "skipping DOM placeholder reason " + reason)
+        elseif reason != fallback
             JArray.addStr(reasons, reason)
         endif
         i += 1
@@ -2739,7 +3113,11 @@ EndFunction
 ; scrollable solo list (SkyrimNet_SexLab Choice_Open). The pick names the running punishment (TM_DoTortureReason).
 ; JSON is built as a string: the JContainers serializer dropped the options array when called from this hit event
 ; (Choice_Open options=0).
+; The DOM wheel's Reason ring comes first (WheelOpenReason). This list is the fallback when the wheel cannot open.
 Function OpenTortureReasonList(Actor torturer, Actor slave, String[] reasons)
+    if WheelOpenReason(slave, "torture", "punish " + TargetName(slave) + " for")
+        return
+    endif
     String slaveId = slave.GetFormID() as String
     String badSlave = SkyrimNet_DOM_API.REASON_BAD_SLAVE()
     String disobey = SkyrimNet_DOM_API.REASON_DISOBEY()
@@ -2768,7 +3146,11 @@ EndFunction
 
 ; Rape of a slave by the player that DOM did not start (SkyrimNet_DOM_Events.StartRapeReason): same list as the torture
 ; one (random, bad slave, didnt obey, open reasons, custom, no reason). Close keeps DOM's own end-of-scene pick.
+; The DOM wheel's Reason ring comes first (WheelOpenReason). This list is the fallback when the wheel cannot open.
 Function OpenRapeReasonList(Actor rapist, Actor slave, String[] reasons)
+    if WheelOpenReason(slave, "rape", "rape " + TargetName(slave) + " for")
+        return
+    endif
     String slaveId = slave.GetFormID() as String
     String badSlave = SkyrimNet_DOM_API.REASON_BAD_SLAVE()
     String disobey = SkyrimNet_DOM_API.REASON_DISOBEY()
@@ -2860,7 +3242,11 @@ EndFunction
 ; good slave" (always), the slave's other praise reasons, custom, as a solo list (SkyrimNet_SexLab Choice_Open). Close
 ; sends nothing: no praise. JSON is built as a string, like OpenTortureReasonList: the JContainers serializer dropped
 ; the options array when called from the Aid / heal event (empty list).
+; The DOM wheel's Reason ring comes first (WheelOpenReason). This list is the fallback when the wheel cannot open.
 Function OpenHealPraiseList(Actor healer, Actor slave)
+    if WheelOpenReason(slave, "heal", "praise " + TargetName(slave) + " for")
+        return
+    endif
     DOM_Actor sl_alias = SlaveOf(slave)
     DOM_Mind sl_mind = None
     if sl_alias
@@ -2998,7 +3384,24 @@ Function TM_DoTrainer(Actor speaker, Actor target, String kind, String otherId)
         if trainee
             trainee.SeparateFromTrainer()
         endif
-        orderDesc = "unload a trainee"
+        orderDesc = "remove a trainee"
+    elseif kind == "promote"
+        ; DOM's dialogue fragment DOMThugSlavePromote is the only other caller; slaves only.
+        if !trainer || !trainer.mind || !trainer.mind.is_slave
+            Trace("TM_DoTrainer", "promote: not a DOM slave")
+            return
+        endif
+        trainer.PromoteToSlaveMaster()
+        Trace("TM_DoTrainer", "promote " + target.GetDisplayName() + " is_trainer=" + trainer.is_trainer)
+        orderDesc = "become a slave trainer"
+    elseif kind == "demote"
+        if !trainer || !trainer.mind || !trainer.mind.is_slave
+            Trace("TM_DoTrainer", "demote: not a DOM slave")
+            return
+        endif
+        trainer.DemoteFromSlaveMaster()
+        Trace("TM_DoTrainer", "demote " + target.GetDisplayName() + " is_trainer=" + trainer.is_trainer)
+        orderDesc = "stop being a slave trainer"
     elseif kind == "unload_all"
         keys.DOMDoUnloadTrainees(target)
         orderDesc = "unload all trainees"
@@ -3212,7 +3615,15 @@ Bool wheel_shift = true
 Int wheel_view = 0
 Bool wheel_open = false
 Actor wheel_open_target = None
-Bool wheel_open_group = false
+String wheel_open_scope = "" ; "slaves" | "trainers" | "" (one actor or the sack)
+String wheel_reason_mode = "" ; WheelOpenReason: rape | torture | heal | panel ("" = the normal wheel)
+Actor wheel_reason_slave = None ; WheelOpenReason's slave (drops a duplicate open for the same slave and mode)
+; Reason rings asked for while the wheel is busy (two slaves whipped at once): opened in turn by WheelDequeueReason.
+Actor[] wheel_q_slave
+String[] wheel_q_mode
+String[] wheel_q_title
+Float[] wheel_q_time
+Int wheel_q_count = 0
 
 ; Main.ApplyPluginConfig, on every load and dashboard save. Magelight keeps nothing in the save: redo it all.
 Function WheelSetup(Bool enabled, Int vk, Bool shift)
@@ -3246,6 +3657,7 @@ Function WheelSetup(Bool enabled, Int vk, Bool shift)
     Magelight.SetHibernate(wheel_view, 120000)
     RegisterForModEvent("Magelight_JS_domWheelPick", "OnDomWheelPick")
     RegisterForModEvent("Magelight_UIModeExited", "OnDomWheelUIModeExited")
+    RegisterForModEvent(PUNISH_REASON_PICK_EVENT, "OnPunishReasonPick")
     if vk < 1 || vk > 255
         vk = 220
     endif
@@ -3257,8 +3669,32 @@ Function WheelSetup(Bool enabled, Int vk, Bool shift)
     RegisterForKey(wheel_dx)
     wheel_enabled = true
     wheel_open = false
+    wheel_reason_mode = ""
+    wheel_reason_slave = None
+    WheelQueueClear()
     Trace("WheelSetup", "view="+wheel_view+" vk="+vk+" dx="+wheel_dx+" shift="+shift)
 EndFunction
+
+; SkyrimNet_SexLab Punish panel reason button (SkyrimNet_SexLab_OrgasmEngine.SetReasonPicker, set by
+; SkyrimNet_DOM_API.PanelPunishReasons while the wheel works).
+String Property PUNISH_REASON_PICK_EVENT = "SkyrimNet_DOM_PunishReasonPick" AutoReadOnly
+
+Bool Function WheelReady()
+    return wheel_enabled && wheel_view != 0
+EndFunction
+
+; The Punish panel hid itself for this slave's reason: the Reason ring picks it (WheelOpenReason "panel"), and
+; SkyrimNet_DOM_API.PanelReasonPicked / WheelClose reopen the panel. Nothing to open: reopen it unchanged.
+Event OnPunishReasonPick(String eventName, String strArg, Float numArg, Form sender)
+    Actor slave = sender as Actor
+    if !slave
+        slave = Game.GetFormEx(strArg as Int) as Actor
+    endif
+    WLog("OnPunishReasonPick " + SkyrimNet_SexLab_Utilities.GetDisplayName(slave))
+    if !slave || !WheelOpenReason(slave, "panel", "punish " + TargetName(slave) + " for")
+        SkyrimNet_SexLab_WebUI.Punish_Reopen("")
+    endif
+EndEvent
 
 ; Windows VK of the wheel key: the page closes on it (Ultralight keyCode is the VK).
 Int Function WheelVk()
@@ -3297,24 +3733,69 @@ Function WLog(String msg)
 EndFunction
 
 Function WheelOpen()
-    Actor player = Game.GetPlayer()
     ObjectReference ref = Game.GetCurrentCrosshairRef()
-    Actor target = ref as Actor
     String refInfo = "none"
     if ref
         refInfo = "" + ref.GetFormID() + " base=" + ref.GetBaseObject().GetFormID() + " type=" + ref.GetBaseObject().GetType() + " name=" + ref.GetDisplayName()
     endif
     WLog("open key ref=" + refInfo)
+    WheelOpenFor(ref)
+EndFunction
+
+; SexLab TargetMenu "DOM options" (0800_dom_options.json, closeWebUI): open the wheel on the overlay's actor, or the
+; all-slaves ring when the overlay was on all slaves. SexLab queues this call and then hides its overlay, so wait
+; for the overlay to give up Magelight UI mode before asking for it.
+Function TM_OpenWheel(Actor speaker, Actor target)
+    if !wheel_enabled || wheel_view == 0
+        Trace("TM_OpenWheel", "DOM wheel off (Magelight missing?)", true)
+        return
+    endif
+    if wheel_open
+        WLog("TM_OpenWheel: already open")
+        return
+    endif
+    String role = ""
+    if IsAllSlaves()
+        target = None
+        role = "allslaves"
+    elseif !target
+        target = FocusActor()
+    endif
+    Int tries = 0
+    while Magelight.IsUIModeActive() && tries < 30
+        Utility.WaitMenuMode(0.1)
+        tries += 1
+    endwhile
+    WLog("TM_OpenWheel target=" + SkyrimNet_SexLab_Utilities.GetDisplayName(target) + " waited=" + tries + " uiModeView=" + Magelight.GetUIModeView())
+    WheelOpenFor(target, role)
+EndFunction
+
+; ref: the crosshair ref (an actor, a burlap sack) or None for All Slaves. role: "" = from the actor (the pulldown's
+; preselected cell), else slave | trainer | npc | allslaves | alltrainers (SkyrimNet_DOM_Wheel.ResolveRole).
+; startJson: a JSON object the page opens on instead of the root ring (WheelOpenReason). True when the wheel opened.
+Bool Function WheelOpenFor(ObjectReference ref, String role = "", String startJson = "")
+    Actor player = Game.GetPlayer()
+    Actor target = ref as Actor
     if target == player || (target && target.IsDead())
         target = None
     endif
-    String json = SkyrimNet_DOM_Wheel.BuildOpenJson(self, target, ref)
-    WLog("json built len=" + StringUtil.GetLength(json) + " target=" + SkyrimNet_SexLab_Utilities.GetDisplayName(target))
-    if json == ""
-        return
+    role = SkyrimNet_DOM_Wheel.ResolveRole(self, target, ref, role)
+    if role == ""
+        return false
     endif
+    if SkyrimNet_DOM_Wheel.IsGroupRole(role)
+        target = None
+    endif
+    String json = SkyrimNet_DOM_Wheel.BuildOpenJson(self, target, ref, role, true)
+    if json == ""
+        return false
+    endif
+    if startJson != ""
+        json = StringUtil.Substring(json, 0, StringUtil.GetLength(json) - 1) + ",\"start\":" + startJson + "}"
+    endif
+    WLog("json built len=" + StringUtil.GetLength(json) + " target=" + SkyrimNet_SexLab_Utilities.GetDisplayName(target) + " role=" + role)
     wheel_open_target = target
-    wheel_open_group = target == None && !(ref as DOM_BurlapSack)
+    wheel_open_scope = SkyrimNet_DOM_Wheel.ScopeOfRole(role)
     WLog("ShowView(true) before view=" + wheel_view)
     Magelight.ShowView(wheel_view, true)
     WLog("ShowView(true) after visible=" + Magelight.IsVisible(wheel_view))
@@ -3323,13 +3804,80 @@ Function WheelOpen()
     if !granted
         Trace("WheelOpen", "UI mode refused: "+Magelight.GetLastError(WHEEL_MOD_ID))
         Magelight.ShowView(wheel_view, false)
-        return
+        return false
     endif
     wheel_open = true
-    WLog("Call domWheelOpen before group=" + wheel_open_group)
+    WLog("Call domWheelOpen before scope=" + wheel_open_scope)
     Magelight.Call(wheel_view, "domWheelOpen", json)
     WLog("Call domWheelOpen after visible=" + Magelight.IsVisible(wheel_view) + " uiModeView=" + Magelight.GetUIModeView())
     Magelight.PlaySound(wheel_view, "open")
+    return true
+EndFunction
+
+; Every reason pick for a DOM slave (rape / torture / heal lists, the SkyrimNet_SexLab Punish panel) opens the wheel on its
+; Reason ring. mode: rape | torture | heal (praise reasons) | panel. False when the wheel is off, already open or UI mode
+; is refused: the caller falls back to its old list. Esc dispatches nothing, the same as closing the old list.
+Bool Function WheelOpenReason(Actor slave, String mode, String title)
+    if !wheel_enabled || wheel_view == 0 || !slave
+        Trace("WheelOpenReason", mode + ": wheel off or no slave")
+        return false
+    endif
+    ; Check and claim before the first latent call: two heal events (Injury Engine heal start / end) both passed a plain
+    ; wheel_open check, because WheelOpenFor sets it only after its waits. A repeat for the same slave and mode is
+    ; dropped (true: no fallback list either).
+    if wheel_open || wheel_reason_mode != ""
+        if wheel_reason_mode == mode && wheel_reason_slave == slave
+            WLog("WheelOpenReason " + mode + " " + SkyrimNet_SexLab_Utilities.GetDisplayName(slave) + ": duplicate")
+            return true
+        endif
+        ; Another slave or mode holds the ring: queue this one (opened when the ring closes), no old list. The panel
+        ; keeps its own fallback (Punish_Reopen): the player is looking at it.
+        if mode != "panel" && WheelEnqueueReason(slave, mode, title)
+            return true
+        endif
+        WLog("WheelOpenReason " + mode + ": already open (" + wheel_reason_mode + ")")
+        return false
+    endif
+    wheel_reason_mode = mode
+    wheel_reason_slave = slave
+    String kind = "punish"
+    if mode == "heal"
+        kind = "praise"
+    endif
+    String start = "{\"ring\":\"reason\",\"kind\":" + SkyrimNet_DOM_Wheel.Q(kind) + ",\"mode\":" + SkyrimNet_DOM_Wheel.Q(mode)         + ",\"title\":" + SkyrimNet_DOM_Wheel.Q(title) + "}"
+    ; Another Magelight view (SkyrimNet chat, the SexLab overlay) can hold UI mode, or take it between the check and
+    ; RequestUIMode: checkpoints/2026-11-19-wheel checkpoint-20, chat opened 0.1 s before the heal ring asked and the
+    ; old list popped instead. Keep the claim and wait for the holder to let go (up to 60 s, the queue's age limit),
+    ; then retry; only a refusal with UI mode free, or the timeout, falls back to the old list.
+    Int tries = 0
+    Int attempts = 0
+    Bool ok = false
+    Bool stop = false
+    while !ok && !stop
+        while Magelight.IsUIModeActive() && tries < 600
+            Utility.WaitMenuMode(0.1)
+            tries += 1
+        endwhile
+        if tries >= 600 || !slave || slave.IsDead() || !slave.Is3DLoaded()
+            stop = true
+        else
+            ok = WheelOpenFor(slave, "slave", start)
+            attempts += 1
+            if !ok
+                if Magelight.IsUIModeActive() && Magelight.GetUIModeView() != wheel_view
+                    WLog("WheelOpenReason " + mode + ": UI mode taken by view " + Magelight.GetUIModeView() + ", waiting")
+                else
+                    stop = true
+                endif
+            endif
+        endif
+    endwhile
+    WLog("WheelOpenReason " + mode + " " + SkyrimNet_SexLab_Utilities.GetDisplayName(slave) + " waited=" + tries + " attempts=" + attempts + " ok=" + ok)
+    if !ok
+        wheel_reason_mode = ""
+        wheel_reason_slave = None
+    endif
+    return ok
 EndFunction
 
 Function WheelClose(String why)
@@ -3339,8 +3887,91 @@ Function WheelClose(String why)
         Magelight.ShowView(wheel_view, false)
     endif
     wheel_open = false
+    String reasonMode = wheel_reason_mode
+    wheel_reason_mode = ""
+    wheel_reason_slave = None
+    ; The SkyrimNet_SexLab Punish panel hid for this pick: a close without one reopens it as it was.
+    if reasonMode == "panel" && StringUtil.Find(why, "run") != 0
+        SkyrimNet_SexLab_WebUI.Punish_Reopen("")
+    endif
     Trace("WheelClose", why)
     WLog("close end uiModeView=" + Magelight.GetUIModeView())
+    ; A pick dequeues after its dispatch (OnDomWheelPick run); any other close opens the next queued ring now.
+    if StringUtil.Find(why, "run") != 0
+        WheelDequeueReason()
+    endif
+EndFunction
+
+Int Function WHEEL_Q_MAX() global
+    return 6
+EndFunction
+
+Function WheelQueueClear()
+    wheel_q_slave = new Actor[6]
+    wheel_q_mode = new String[6]
+    wheel_q_title = new String[6]
+    wheel_q_time = new Float[6]
+    wheel_q_count = 0
+EndFunction
+
+; True when (slave, mode) is queued or already was. False when the queue is full.
+Bool Function WheelEnqueueReason(Actor slave, String mode, String title)
+    if !wheel_q_slave
+        WheelQueueClear()
+    endif
+    Int i = 0
+    while i < wheel_q_count
+        if wheel_q_slave[i] == slave && wheel_q_mode[i] == mode
+            WLog("WheelOpenReason " + mode + " " + SkyrimNet_SexLab_Utilities.GetDisplayName(slave) + ": already queued")
+            return true
+        endif
+        i += 1
+    endwhile
+    if wheel_q_count >= WHEEL_Q_MAX()
+        WLog("WheelOpenReason " + mode + ": queue full")
+        return false
+    endif
+    wheel_q_slave[wheel_q_count] = slave
+    wheel_q_mode[wheel_q_count] = mode
+    wheel_q_title[wheel_q_count] = title
+    wheel_q_time[wheel_q_count] = Utility.GetCurrentRealTime()
+    wheel_q_count += 1
+    WLog("WheelOpenReason " + mode + " " + SkyrimNet_SexLab_Utilities.GetDisplayName(slave) + ": queued (" + wheel_q_count \
+        + ") behind " + wheel_reason_mode)
+    return true
+EndFunction
+
+; Open the oldest queued reason ring whose slave is still loaded and alive and that waited under 60 s.
+Function WheelDequeueReason()
+    if wheel_q_count <= 0 || !wheel_q_slave || wheel_open || wheel_reason_mode != ""
+        return
+    endif
+    Float now = Utility.GetCurrentRealTime()
+    while wheel_q_count > 0
+        Actor slave = wheel_q_slave[0]
+        String mode = wheel_q_mode[0]
+        String title = wheel_q_title[0]
+        Float age = now - wheel_q_time[0]
+        Int i = 1
+        while i < wheel_q_count
+            wheel_q_slave[i - 1] = wheel_q_slave[i]
+            wheel_q_mode[i - 1] = wheel_q_mode[i]
+            wheel_q_title[i - 1] = wheel_q_title[i]
+            wheel_q_time[i - 1] = wheel_q_time[i]
+            i += 1
+        endwhile
+        wheel_q_count -= 1
+        wheel_q_slave[wheel_q_count] = None
+        if !slave || slave.IsDead() || !slave.Is3DLoaded() || age > 60.0
+            WLog("dequeued " + mode + " " + SkyrimNet_SexLab_Utilities.GetDisplayName(slave) + ": dropped (age=" + (age as Int) + ")")
+        else
+            WLog("dequeued " + mode + " " + SkyrimNet_SexLab_Utilities.GetDisplayName(slave) + " age=" + (age as Int) \
+                + " left=" + wheel_q_count)
+            if WheelOpenReason(slave, mode, title)
+                return
+            endif
+        endif
+    endwhile
 EndFunction
 
 Event OnDomWheelUIModeExited(String eventName, String strArg, Float numArg, Form sender)
@@ -3350,7 +3981,8 @@ Event OnDomWheelUIModeExited(String eventName, String strArg, Float numArg, Form
     endif
 EndEvent
 
-; Page payloads (pipe-separated): close | list|<id>|<arg> | run|<op>|<args...> | dbg|<text> (diagnostics)
+; Page payloads (pipe-separated): close | list|<id>|<arg> | sel|<formId>|<role> (pulldown) | run|<op>|<args...> |
+; dbg|<text> (diagnostics)
 Event OnDomWheelPick(String eventName, String strArg, Float numArg, Form sender)
     WLog("pick view=" + (numArg as Int) + " payload=" + strArg)
     if (numArg as Int) != wheel_view
@@ -3370,23 +4002,57 @@ Event OnDomWheelPick(String eventName, String strArg, Float numArg, Form sender)
     elseif cmd == "list"
         ; Arg() decodes the page's "~" (empty). The reply's arg must equal the page's request key (id|arg), or the
         ; page never stores it and the ring stays "loading..." (Parse / Punish reasons, 2026-11-27).
+        ; The page's cache key ignores case: a reply id can come back pool-recased ("trainees" -> "Trainees").
         String listId = SkyrimNet_DOM_Wheel.Arg(parts, 1)
         String arg = SkyrimNet_DOM_Wheel.Arg(parts, 2)
-        Magelight.Call(wheel_view, "domWheelList", SkyrimNet_DOM_Wheel.BuildListJson(self, wheel_open_target, listId, arg))
+        String listJson = SkyrimNet_DOM_Wheel.BuildListJson(self, wheel_open_target, listId, arg)
+        WLog("list " + listId + " len=" + StringUtil.GetLength(listJson))
+        Magelight.Call(wheel_view, "domWheelList", listJson)
+        return
+    elseif cmd == "sel"
+        WheelSelect(SkyrimNet_DOM_Wheel.Arg(parts, 1), SkyrimNet_DOM_Wheel.Arg(parts, 2))
         return
     elseif cmd == "run" || cmd == "rung"
-        ; rung: a pick inside a group ring ("all slaves"), also when the wheel opened on one slave.
-        Bool group = wheel_open_group || cmd == "rung"
+        ; rung: a pick inside a group ring (All Slaves / All Trainers).
+        String scope = wheel_open_scope
+        if cmd == "rung" && scope == ""
+            scope = "slaves"
+        endif
+        Bool group = scope != ""
         Actor target = wheel_open_target
         if group
             target = None
         endif
         Magelight.PlaySound(wheel_view, "ok")
         WheelClose(strArg)
-        WheelBeginDispatch(target, group)
+        WheelBeginDispatch(target, group, scope)
         SkyrimNet_DOM_Wheel.Dispatch(self, target, group, parts)
         WheelEndDispatch()
+        WheelDequeueReason()
         return
     endif
     Trace("OnDomWheelPick", "unknown payload "+strArg)
 EndEvent
+
+; Pulldown pick (sel|<formId or ~>|<role>): retarget the open wheel without closing it. The actor list is not rescanned.
+Function WheelSelect(String id, String role)
+    if !wheel_open
+        return
+    endif
+    ; role may arrive pool-recased ("Slave"); Papyrus == is case-insensitive.
+    Actor target = None
+    if id != "" && !SkyrimNet_DOM_Wheel.IsGroupRole(role)
+        target = Game.GetFormEx(id as Int) as Actor
+    endif
+    String resolved = SkyrimNet_DOM_Wheel.ResolveRole(self, target, target, role)
+    WLog("sel id=" + id + " role=" + role + " -> " + resolved + " target=" + SkyrimNet_SexLab_Utilities.GetDisplayName(target))
+    if resolved == ""
+        return
+    endif
+    if SkyrimNet_DOM_Wheel.IsGroupRole(resolved)
+        target = None
+    endif
+    wheel_open_target = target
+    wheel_open_scope = SkyrimNet_DOM_Wheel.ScopeOfRole(resolved)
+    Magelight.Call(wheel_view, "domWheelRetarget", SkyrimNet_DOM_Wheel.BuildOpenJson(self, target, target, resolved, false))
+EndFunction

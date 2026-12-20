@@ -7,9 +7,59 @@ Requires SkyrimNet 0.25.0 (Beta 25) or later, SkyrimNet_SexLab 0.37.2 or later a
 - `0551_dom_instructions.prompt`: the address tiers use `dom_title_hint` (the title the owner named in conversation, else `owner_address.title`); the `rarely` tier no longer prints `owner_address.bad_name` (it made every unaccepted-owner line say "bastard"); `addr_level`, `dom_mood` and `dom_level` are compared through `lower()` (`obedience.mood` arrived as `Angry`, which dropped the mood line).
 - `decisions/dom/slave_misbehaved.prompt`: `being_disrespectful` uses the demanded title, not a fixed Master/Mistress; a respectful title other than Master/Mistress is never disrespect on its own.
 - `docs/authors/punishment.md`, `docs/authors/prompts.md`, `KNOWLEDGEBASE.md`.
+### Provisional torture reason never a DOM correcting reason (checkpoints/2026-11-19-wheel checkpoint-21)
+- `SkyrimNet_DOM_API.psc`: `IsCorrectingReasonIndex` (2, 10, 15, 16, 20, 22, 25, 30, 32: `DOM_Actor.CorrectBehaviour` orders, run on every hit with `whipping_reason`), `ProvisionalTortureReason` (random open non-correcting reason, else "being a bad slave").
+- `SkyrimNet_DOM_Events.StartTortureReason`: the provisional reason on the ring path comes from `ProvisionalTortureReason`. "random" picks and the no-ring path keep `RandomOpenReason`.
+- SkyrimNet_SexLab `SexLab_Sexual_Activities_One.yaml`: `is_in_faction currentActor DOMActionMasturbating == false`.
+### Wheel: reason ring waits out another view's UI mode (checkpoints/2026-11-19-wheel checkpoint-20)
+- `SkyrimNet_DOM_Menu.WheelOpenReason`: when `WheelOpenFor` is refused while another Magelight view holds UI mode (SkyrimNet chat took it 0.1 s before the heal ring asked), keep `wheel_reason_mode` claimed, wait up to 60 s (`tries` < 600 × 0.1 s) and retry; stop on slave dead / unloaded, a refusal with UI mode free, or timeout (then the old list). DOM.log: `UI mode taken by view N, waiting`, `waited= attempts= ok=`.
+### Punishment reason in Injury Engine's torture narration
+- `SkyrimNet_DOM_API.psc`: `KEY_IE_REASON*`, `SetNarrationReason`, `NarrationReasonPending`, `NarrationReasonNone`, `TouchNarrationReason`, `ClearNarrationReason`, `TortureReasonSentence` (names only, no pronouns). `ApplyTortureReason` sets the sentence before its `dom_torture_punish` event; `EndStalePainPunishment` clears it.
+- `SkyrimNet_DOM_Events.psc`: `ScanCaptureAliases` sets `injury_engine.narration_reason_expected` (now + 5 s) on each slave when Injury_Engine.esp is loaded; `OnInjuryTorture` sends `NarrationReasonNone` when the batch is not a punishment, clears the old reason on a fresh punishment and refreshes it on every later batch; `StartTortureReason` holds Injury Engine's start line for the player's reason list (`NarrationReasonPending`, 30 s, provisional random reason).
+- Needs Injury_Engine with the narration reason contract (`Injury_Engine_Main.ReasonFor` / `ReasonHeld`); older Injury_Engine ignores the keys.
 ### Cuddle comfort (checkpoints/2026-11-28-cuddle-comfort)
 - `SkyrimNet_DOM_Events.psc`: `IsComfortScene` (SexLab `Scene.intent` contains cuddl / comfort / affection / hug, else animation tags cuddling / cuddle / hug via `AnimDb_CsvHasTag`), `ComfortSceneSlaves` (comforter = player, else the first non-slave; `ComfortCareNoHug` per slave, once per tid via StorageUtil `skyrimnet_dom.cuddle_tid`). Called from `SexLab_AnimationStart` and the new `OnSexLabAnimationChanged` (`SkyrimNet_SexLab_AnimationChanged`). `SexLab_AnimationEnd` clears the tid. `OnComforted` says "comforts X by cuddling" when `skyrimnet_dom.comfort_how == "cuddle"`.
 - `SkyrimNet_DOM_Main.psc`: `cuddle_comfort` from `dom.comfort.cuddle` (manifest bool, default on, category Praise).
+### Wheel: promote / demote slave trainer
+- `SkyrimNet_DOM_Menu.TM_DoTrainer`: kinds `promote` / `demote` call `DOM_Actor.PromoteToSlaveMaster` / `DemoteFromSlaveMaster` (slaves only; DOM's dialogue fragment `DOMThugSlavePromote` is the only other caller).
+- `SkyrimNet_DOM_Wheel` state JSON: `isTrainer` (`DOM_Actor.is_trainer`).
+- Wheel `status` ring R7 `Trainer: ON/OFF`; `r_trainer` R6 `Demote trainer` when not a hired slaver.
+- `r_trainer` root: R1 `Add trainee` (list `nontrainees`) and R2 `Remove trainee` (list `trainees`, kind `unload_one`), moved from `management` R2/R3. A slave trainer (`!state.hired`) gets only L4 Management, L5 Trainees, R1, R2, R6; Praise / Comfort leave the hired root (still on `npc_status`). `TM_DoTrainer unload_one` orderDesc `remove a trainee`.
+- `Headers_Source/DOM/DOM_Actor.psc` (stub): `PromoteToSlaveMaster()`, `DemoteFromSlaveMaster()`.
+### Wheel: reason-ring queue and Untie gear ring (checkpoints/2026-11-19-wheel checkpoint-15/16)
+- `SkyrimNet_DOM_Menu.psc`: `WheelOpenReason` queues a busy rape / torture / heal open (`WheelEnqueueReason`, cap `WHEEL_Q_MAX` 6, duplicates skipped) and returns true, so no fallback list opens; `panel` keeps `Punish_Reopen`. `WheelDequeueReason` opens the oldest entry still loaded, alive and under 60 s, from `WheelClose` (non-pick closes) and after `Dispatch` (picks). `WheelQueueClear` in `WheelSetup`. DOM.log: `queued` / `dequeued`.
+- `SkyrimNet_DOM_Menu.psc`: `UntieGear` (CSV `tie,gag,blind,cuffs,plugA,plugV` from `is_restrained` / `IsTied`, `has_mouth_gag`, `has_blindfold`, `IsCuffed`, `has_plug_*` plus `DOM_ZAZ.GetEquipped{Gag,Blindfold,Cuffs}`), `TM_DoUntieItems` (`ExitTieUpIfTied`, `ExitGagged`, `ExitBlindfolded`, `ExitCuffed` + `RemoveCuffs`, `ExitPlugged`; each step re-checks the item; one narration "have the gag and the blindfold removed"). `TM_DoRestrainEx untie` calls it with the flag CSV (`""` = all).
+- `SkyrimNet_DOM_Wheel.psc` state JSON: `gear` array.
+- `views/wheel/index.html`: `gearOf`, `untieItem` (1 item → `restrain|untie|<id>`, more → `untie` ring), `setterUntie` (toggles, hub `▶ Remove` → `restrain|untie|<csv>`). Used by the slave root R6, order L5 and restrain L7. `gearOf` matches ids ignoring case (`GEAR_ID`): `StringUtil.Split` pieces arrive pool-recased (`Gag`, `Cuffs`) and were dropped, leaving only `tie` (checkpoint-18). `setterUntie` hub label lists `restraints` when Cuffs is on but Restraints is off (display only).
+- `TM_DoUntieItems`: `cuffs` on a `da.IsTied()` slave adds `tie`. Otherwise DOM's tied loop calls `EnterWait`, and `SetPrevPoseState` → `Anim_IdleReset` → `Anim_BoundStartBack` re-equips `Wrist Rope` (KNOWLEDGEBASE). Traces `body=` (worn slot 32) before and after, plus `late left= body= cuffs=` 8 s after the narration (checkpoint-19).
+- `Headers_Source/DOM/DOM_Actor.psc` (stub): `ExitTieUpIfTied`, `ExitGagged`, `ExitBlindfolded`, `ExitCuffed`, `RemoveCuffs`, `ExitPlugged`, `IsCuffed`. `DOM_ZAZ.psc` (stub): `GetEquippedCuffs`, `GetEquippedGag`, `GetEquippedBlindfold`.
+### Wheel: reason picks and Remove trainee fix (checkpoints/2026-11-19-wheel checkpoint-13)
+- `views/wheel/index.html`: `listKey` (lowercased `id|arg`) for `needList`, `domWheelList` and `afterReason`. Fixes Remove trainee's endless "loading..." (pool recased the reply id `trainees` → `Trainees`). Pick mode: open JSON `start {ring:"reason", kind, mode, title}` makes `resetRoot` open on the `reason` ring with `pick: true` (no pulldown, Back / Esc closes). The list is requested with arg `pick`. A pick sends `reason|mode|reason|custom`, and with a custom text B runs it alone.
+- `SkyrimNet_DOM_Menu.psc`:
+  - `WheelOpenFor` returns Bool and takes `startJson`
+  - new `WheelOpenReason(slave, mode, title)` (modes `rape` / `torture` / `heal` / `panel`, waits ≤ 3 s for Magelight UI mode), `wheel_reason_mode`, `WheelReady`, `PUNISH_REASON_PICK_EVENT`, `OnPunishReasonPick`
+  - `OpenRapeReasonList` / `OpenTortureReasonList` / `OpenHealPraiseList` try the wheel first and keep `Choice_Open` as the fallback
+  - `WheelClose` reopens the SexLab Punish panel (`Punish_Reopen("")`) when a panel pick closes without a pick
+  - `OnDomWheelPick list` logs `list <id> len=` to SkyrimNet_DOM.log
+- `SkyrimNet_DOM_Wheel.psc`: `Dispatch` op `reason` (custom text replaces the reason) → `TM_DoRapeReason` / `TM_DoTortureReason` / `TM_DoHealPraise` / `SkyrimNet_DOM_API.PanelReasonPicked`. `BuildListJson punish_reasons` arg `pick` adds `random` first.
+- `SkyrimNet_DOM_API.psc`:
+  - `PanelPunishReasons` calls `SkyrimNet_SexLab_OrgasmEngine.SetReasonPicker(slave, "SkyrimNet_DOM_PunishReasonPick")` when `WheelReady()`
+  - new `PanelReasonPicked(slave, reason, customText)` (random → `RandomOpenReason`, panel text via `ReasonClause`, recorded in `KEY_PANEL_TEXT` / `KEY_PANEL_NAME` for `PanelPunished`) → `SkyrimNet_SexLab_WebUI.Punish_Reopen(text)`
+- Needs SkyrimNet_SexLab with `SetReasonPicker` / `Punish_Reopen`.
+### Wheel reason picks: stray clicks, duplicates, DOM placeholder reasons (checkpoint-14)
+- `views/wheel/index.html`: `freshClick` ignores `#slots` / `#hub` / `#veil` / `contextmenu` clicks for `OPEN_GRACE_MS` (400) after `domWheelOpen` (`openedAt`). In pick mode (`ctx.start`, one-entry stack) a `#veil` click does nothing. The keydown handler treats a hidden `#wrap` as closed (`runParts` keeps `ctx`).
+- `SkyrimNet_DOM_Menu.WheelOpenReason`: claims `wheel_reason_mode` / new `wheel_reason_slave` before the wait loop. A repeat for the same slave and mode logs `duplicate` and returns true (no fallback list). Cleared in `WheelClose`, on a failed open and in `WheelSetup`.
+- SkyrimNet_SexLab Punish panel: the reason pulldown stays; only its custom entry calls `onPunishReasonPick` for a `reasonPicker` actor (SexLab `index.html` `punishRenderReason`; `punishRenderReasonButton` removed). DOM side unchanged.
+- DOM `PunishmentReasons.json` names index 20 `undefined020` (DOM code: "refusing to masturbate"):
+  - `SKSE/Plugins/SkyrimNet_DOM/punishment_reason.json`: index 20 alias `undefined020` (description for `ReasonClause`)
+  - `SkyrimNet_DOM_Main`: `punishment_index_to_label` (JIntMap, filled by `Load_Punishment_Reasons`), `Get_Punishment_Label(name)`
+  - `SkyrimNet_DOM_API`: `ReasonLabel(reason)`; `OpenPunishReasons` skips unnamed placeholders; panel / torture / rape fallback text, `whipping_reason_name` and `current_punishment_reason_name` use the label (the index and the value sent to DOM stay DOM's)
+  - `SkyrimNet_DOM_Wheel.BuildListJson punish_reasons`: value DOM's name, label `ReasonLabel`; `SkyrimNet_DOM_Menu.PraiseReasonList` skips `undefined*`
+### Wheel reason ring and method ring (z-plan 2026-11-30)
+- `Magelight/SkyrimNet_DOM/views/wheel/index.html`: Scold / Punish / Praise (slave root, Abuse, trainer and NPC rings) open the new `reason` ring (reasons around, hub = custom message dialog `#dlg`), then the `method` ring (T `reason: …` goes back). The last pick runs; the `setterPunish` / `setterPraise` Start rings are gone. Payloads `scold|reason|custom`, `punish|reason|type|custom`, `praise|reason|type|custom`. Group All scold / All praise unchanged.
+- `SkyrimNet_DOM_Wheel.Dispatch`: op `scold`; `punish` / `praise` pass the custom message.
+- `SkyrimNet_DOM_Menu.psc`: `TM_DoPunishEx`, `TM_PunishRapeRecordEx`, `TM_DoPraiseEx` (old signatures wrap them with `""`), new `TM_DoScold`, `ReasonNarration`, `CropText`, `CUSTOM_MAX` (150).
+- `Headers_Source/DOM/DOM_Actor.psc` (stub): `StartScolding(Actor, string reason = "")`.
 ### DOM hotkey wheel (checkpoints/2026-11-19-wheel)
 - New Magelight mod `Magelight/SkyrimNet_DOM/` (`manifest.json`: view `wheel`, layer popup, fullscreen, `gamepad: true`, VR head placement, minHost 1.6.0; `views/wheel/index.html`: ring tree, F12 slot geometry, setter rings for Punish / Praise / restrain Variant / Sex, pickers). `Makefile` packs `Magelight`. `skyrimse.ppj` imports `Magelight UI\Source\Scripts`.
 - Settings manifest: `dom.wheel.enabled` (bool, on), `dom.wheel.key` (`hotkey`, VK 220), `dom.wheel.key_shift` (bool, on), category Wheel. `SkyrimNet_DOM_Main.ApplyPluginConfig` calls `SkyrimNet_DOM_Menu.WheelSetup`.

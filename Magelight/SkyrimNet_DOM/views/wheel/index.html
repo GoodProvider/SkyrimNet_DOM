@@ -6,7 +6,8 @@
 <!--
   SkyrimNet_DOM hotkey wheel (Magelight UI view "wheel"). Design: checkpoints/2026-11-19-wheel/wheels.md.
   Papyrus (SkyrimNet_DOM_Menu / SkyrimNet_DOM_Wheel) calls window.domWheelOpen(json) and window.domWheelList(json);
-  the page answers through window.domWheelPick("close" | "list|id|arg" | "run|op|args..." | "rung|op|args...").
+  the page answers through window.domWheelPick("close" | "list|id|arg" | "sel|formId|role" | "run|op|args..." |
+  "rung|op|args..."). A pulldown pick (sel) is answered with window.domWheelRetarget(json).
   Empty fields are sent as "~" (Papyrus StringUtil.Split drops empty tokens).
   Slot index: 0 = T, 1-7 = L1-L7, 8-14 = R1-R7, 15 = B. Positions and font size follow the SkyrimNet F12 ring.
 -->
@@ -33,8 +34,27 @@
     top: calc(50vh - 44.6vh); height: 4.4vh; line-height: 4.4vh;
     padding: 0 3vh; font-size: 2.8vh; letter-spacing: 0.06em;
     color: var(--accent); background: var(--panel); border: 0.18vh solid var(--edge); border-radius: 1vh;
-    white-space: nowrap;
+    white-space: nowrap; cursor: pointer;
   }
+  #title.hot { border-color: var(--edge-hot); background: var(--panel-hover); }
+  /* Actor pulldown (checkpoint-09): DOM's model as a matrix, Slave | Trainer columns; others span both. */
+  #picker {
+    position: fixed; left: 50%; transform: translateX(-50%); top: calc(50vh - 39.6vh);
+    width: 74vh; max-height: 72vh; overflow-y: auto; box-sizing: border-box; padding: 0.8vh;
+    background: rgba(18, 14, 12, 0.97); border: 0.18vh solid var(--edge-hot); border-radius: 1vh;
+  }
+  #picker.hidden { display: none; }
+  .prow { display: flex; margin-bottom: 0.6vh; }
+  .pcell {
+    flex: 1 1 0; min-width: 0; margin: 0 0.3vh; height: 4.6vh; line-height: 4.6vh; font-size: 2.2vh;
+    padding: 0 1.2vh; box-sizing: border-box; text-align: center; cursor: pointer;
+    background: var(--panel); border: 0.15vh solid var(--edge); border-radius: 0.7vh;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .pcell.empty { visibility: hidden; }
+  .pcell.hdr { color: var(--accent); font-weight: 600; }
+  .pcell.cur { color: var(--accent); border-color: var(--accent); }
+  .pcell.hot { background: var(--panel-hover); border-color: var(--edge-hot); }
   .slot {
     position: fixed; height: 6.2vh; width: 36vh; box-sizing: border-box;
     display: flex; align-items: center; justify-content: center;
@@ -51,15 +71,36 @@
     position: fixed; left: 50%; top: 50%; width: 15vh; height: 15vh; margin: -7.5vh 0 0 -7.5vh;
     border-radius: 50%; background: var(--hub); border: 0.25vh solid var(--edge);
     display: flex; align-items: center; justify-content: center; text-align: center;
-    font-size: 2.3vh; cursor: pointer; box-sizing: border-box; padding: 1vh;
+    font-size: 2.3vh; cursor: pointer; box-sizing: border-box; padding: 1vh; white-space: pre-line;
   }
   #hub.hot { border-color: var(--edge-hot); background: var(--panel-hover); }
   #hub.start { color: var(--accent); font-weight: 600; }
+  #hub.on { color: var(--accent); border-color: var(--accent); }
+  #hub.none { display: none; } /* no Back / Close button: Escape goes back (z-plan 2026-11-29) */
   #crumb {
     position: fixed; left: 50%; top: calc(50% + 9vh); transform: translateX(-50%);
     font-size: 1.8vh; color: var(--dim); white-space: nowrap;
   }
   #wrap.hidden { display: none; }
+  /* Custom message dialog (reason ring hub, z-plan 2026-11-30) */
+  #dlg {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 70vh; box-sizing: border-box;
+    padding: 2vh; background: rgba(18, 14, 12, 0.98); border: 0.2vh solid var(--edge-hot); border-radius: 1vh;
+  }
+  #dlg.hidden { display: none; }
+  #dlg .dtitle { color: var(--accent); font-size: 2.4vh; margin-bottom: 1.4vh; }
+  #dlgText {
+    width: 100%; box-sizing: border-box; font: inherit; font-size: 2.4vh; padding: 1vh 1.2vh;
+    color: var(--text); background: rgba(0, 0, 0, 0.5); border: 0.18vh solid var(--edge); border-radius: 0.7vh;
+    user-select: text; outline: none;
+  }
+  #dlgText.hot { border-color: var(--edge-hot); }
+  #dlg .dbtns { display: flex; justify-content: flex-end; margin-top: 1.6vh; }
+  #dlg .dbtn {
+    margin-left: 1.2vh; padding: 0 2.4vh; height: 4.6vh; line-height: 4.6vh; font-size: 2.2vh; cursor: pointer;
+    background: var(--panel); border: 0.15vh solid var(--edge); border-radius: 0.7vh;
+  }
+  #dlg .dbtn.hot { background: var(--panel-hover); border-color: var(--edge-hot); }
 </style>
 </head>
 <body>
@@ -69,6 +110,12 @@
   <div id="slots"></div>
   <div id="hub"></div>
   <div id="crumb"></div>
+  <div id="picker" class="hidden"></div>
+  <div id="dlg" class="hidden">
+    <div class="dtitle">Custom message</div>
+    <input id="dlgText" type="text" autocomplete="off" spellcheck="false" placeholder="replaces the reason in what the LLM hears">
+    <div class="dbtns"><div class="dbtn" id="dlgOk" data-d="1">Accept</div><div class="dbtn" id="dlgNo" data-d="2">Reject</div></div>
+  </div>
 </div>
 <script>
 (function () {
@@ -134,12 +181,17 @@
   let hot = -1;            // keyboard / gamepad focus: 0..15 slots, 16 = hub
   const lists = {};        // listId|arg -> items
   let current = null;      // rendered ring {slots[16], hub}
+  let actors = [];         // pulldown rows from the open payload [{id,name,s,t,d}]; kept across retargets
+  let picker = null;       // open pulldown: {rows, r, c}
+  const TITLE = 17;        // hot index of the title (pulldown button)
+  let dlg = null;          // open custom-message dialog: {a (reason ring args), f: 0 input | 1 Accept | 2 Reject}
 
   const S = () => (ctx && ctx.state) || {};
   const TN = () => (ctx && ctx.target ? ctx.target.name : 'them');
   const onoff = v => v ? 'ON' : 'OFF';
   const top = () => stack[stack.length - 1];
   const inGroup = () => { const t = top(); return !!(t && t.g); };
+  const isGroupKind = k => k === 'gslaves' || k === 'gtrainers';
 
   // ---------- slot builders ----------
   function sub(label, id, args, extra) { return Object.assign({ label: label + ' »', ring: id, args: args || {} }, extra || {}); }
@@ -171,86 +223,103 @@
   // ---------- rings ----------
   const RINGS = {
     // ===== roots =====
+    // One root per pulldown scope (checkpoint-09). Each mirrors DOM's own menu for that role.
     root: () => {
       const k = ctx.kind;
-      if (k === 'slave' || k === 'trainer') return RINGS.r_slave();
-      if (k === 'slaver') return RINGS.r_slaver();
+      if (k === 'slave') return RINGS.r_slave();
+      if (k === 'trainer') return RINGS.r_trainer();
       if (k === 'npc') return RINGS.r_npc();
       if (k === 'sack') return RINGS.r_sack();
+      if (k === 'gtrainers') return RINGS.g_trainers();
       return RINGS.g_slaves();
     },
+    // Slave (DOM slave call menu). Trainer items live on the Trainer cell of the same actor.
     r_slave: () => {
       const s = S();
-      const trainer = ctx.kind === 'trainer';
       const following = s.behaviour === 'follow_player';
-      let b;
-      if (s.duty) b = off(s.duty);
-      else if (following) b = sub('Follow: following', 'follow');
-      else b = act('Follow me', 'named', 'follow');
       return slots({
-        T: sub('All slaves', 'g_slaves', {}, { g: true }),
+        T: following ? sub('Follow: following', 'follow') : act('Follow me', 'named', 'follow'),
         L1: sub('Abuse', 'abuse'),
         L2: sub('Status', 'status'),
-        L3: trainer ? sub('Management', 'management') : sub('Order', 'order'),
+        L3: sub('Order', 'order'),
         L4: sub(posing() ? 'Posing: ' + poseLabel(s.poseId) : 'Pose', 'pose'),
-        L5: trainer ? sub('Trainees', 'trainees') : sub(s.restrained ? 'Restrained: ' + s.restrained : 'Restrain', 'restrain'),
+        L5: sub(s.restrained ? 'Restrained: ' + s.restrained : 'Restrain', 'restrain'),
         L6: sub('Clothes', 'clothes'),
         L7: sub('Sex', 'sex', { preset: 'sex' }),
-        R1: sub('Praise (' + (s.praiseN || 0) + ' reasons)', 'praise'),
-        R2: act('Scold', 'named', 'scold'),
-        R3: sub('Punish (' + (s.punishN || 0) + ' reasons)', 'punish'),
+        R1: sub('Praise (' + (s.praiseN || 0) + ' reasons)', 'reason', { kind: 'praise' }),
+        R2: sub('Scold', 'reason', { kind: 'scold' }),
+        R3: sub('Punish (' + (s.punishN || 0) + ' reasons)', 'reason', { kind: 'punish' }),
         R4: sub('Train', 'train'),
         R5: act('Inventory', 'named', 'inventory'),
-        R6: trainer ? sub('Restrain', 'restrain') : (s.tied ? act('Untie', 'restrain', 'untie') : act('Put in bag', 'named', 'bag')),
+        R6: s.tied ? untieItem(s, 'Untie') : act('Put in bag', 'named', 'bag'),
         R7: act('Diary', 'dom', 'diary'),
-        B: b
+        B: s.duty ? off(s.duty) : sub('Task', 'task')
       });
     },
-    r_slaver: () => slots({
-      T: sub('All slaves', 'g_slaves', {}, { g: true }),
-      L1: sub('Speech', 'npc_abuse'),
-      L2: sub('Status', 'npc_status'),
-      L3: sub('Order', 'order'),
-      L4: sub('Management', 'management'),
-      L5: sub('Trainees', 'trainees'),
-      L6: sub('Clothes', 'clothes'),
-      L7: sub('Sex', 'sex', { preset: 'sex' }),
-      R1: sub('Praise', 'praise'),
-      R2: sub('Comfort', 'comfort'),
-      R3: sub('Flatter', 'flatter'),
-      R4: sub('Physical', 'train'),
-      R5: act('Inventory', 'dom', 'inventory'),
-      R6: act('Dismiss slaver', 'dom', 'dismiss'),
-      R7: act('Diary', 'dom', 'diary'),
-      B: S().behaviour === 'follow_player' ? sub('Follow: following', 'follow') : act('Follow me', 'named', 'follow')
-    }),
+    // Trainer: a hired slaver or a slave trainer (DOM slaver call menu: Status, Order, Speech, Physical,
+    // Management, Trainees). A slave trainer's ring holds only trainer items: everything else is
+    // already on the same actor's Slave ring. Praise / Comfort for hired slavers live on Status.
+    r_trainer: () => {
+      const s = S();
+      const own = {
+        L4: sub('Management', 'management'),
+        L5: sub('Trainees', 'trainees'),
+        R1: sub('Add trainee', 'list', { listId: 'nontrainees', title: 'add trainee', run: id => ['trainer', 'add', id] }),
+        R2: sub('Remove trainee', 'list', { listId: 'trainees', title: 'remove trainee', run: id => ['trainer', 'unload_one', id] }),
+        R6: s.hired ? act('Dismiss slaver', 'dom', 'dismiss') : act('Demote trainer', 'trainer', 'demote')
+      };
+      if (!s.hired) return slots(own);
+      return slots(Object.assign(own, {
+        T: s.behaviour === 'follow_player' ? sub('Follow: following', 'follow') : act('Follow me', 'named', 'follow'),
+        L1: sub('Speech', 'npc_abuse'),
+        L2: sub('Status', 'npc_status'),
+        L3: sub('Order', 'order'),
+        L6: sub('Clothes', 'clothes'),
+        L7: sub('Sex', 'sex', { preset: 'sex' }),
+        R3: sub('Flatter', 'flatter'),
+        R4: sub('Physical', 'train'),
+        R5: act('Inventory', 'dom', 'inventory'),
+        R7: act('Diary', 'dom', 'diary')
+      }));
+    },
+    // Other: anyone who is neither slave nor trainer (DOM NPC call menu).
     r_npc: () => {
       const s = S();
       return slots({
-        T: sub('All slaves', 'g_slaves', {}, { g: true }),
+        T: act('Abduction', 'dom', 'abduct'),
         L1: sub('Abuse', 'npc_abuse'),
         L2: sub('Status', 'npc_status'),
         L3: sub('Services', 'services'),
-        L4: act('Abduction', 'dom', 'abduct'),
+        L4: sub('Training', 'npc_train'),
         L5: sub('Restrain', 'restrain'),
         L6: sub('Clothes', 'clothes'),
         L7: sub('Sex', 'sex', { preset: 'sex' }),
         R1: act('Recruit slaver', 'dom', 'recruit'),
         R2: act('Ransom slave', 'dom', 'ransom'),
         R3: act('Hug', 'sexlab', 'hug'),
-        R4: sub('Training', 'train'),
-        R5: act('Inventory', 'dom', 'inventory'),
-        R6: act('Feed', 'named', 'feed'),
-        R7: s.walk4 ? act('Walk normal', 'follow', 'walk4', '0') : act('Walk on 4', 'follow', 'walk4', '1')
+        R4: act('Inventory', 'dom', 'inventory'),
+        R5: act('Feed', 'named', 'feed'),
+        R6: s.walk4 ? act('Walk normal', 'follow', 'walk4', '0') : act('Walk on 4', 'follow', 'walk4', '1')
       });
     },
+    // DOM's NPC training menu (DOMDoNPCTrainingMenu) minus orgasm control, which needs a DOM mind.
+    npc_train: () => slots({
+      L1: sub('Clothes', 'clothes'),
+      L2: sub('Rape', 'sex', { preset: 'rape' }),
+      L3: sub('Sex', 'sex', { preset: 'sex' }),
+      R1: act('Attention (stand)', 'named', 'attention'),
+      R2: sub('Kiss', 'kiss'),
+      R3: sub('Inspect', 'inspect'),
+      R4: sub(S().masturbating ? 'Masturbating' : 'Masturbate', 'masturbate')
+    }),
     r_sack: () => slots({
       T: act('Open sack', 'sack', 'open'),
       L4: act('Open and tie up', 'sack', 'tie'),
       R4: act('Take sack', 'sack', 'take')
     }),
 
-    // ===== groups (every pick is sent as rung) =====
+    // ===== groups (every pick is sent as rung; Papyrus scopes it to the pulldown cell) =====
+    // All Slaves: DOM slaves only (scope "slaves" keeps hired slavers out of follow / stand / wait / praise).
     g_slaves: () => slots({
       T: act('All follow me', 'order', 'Follow', '', 'slavers'),
       L1: sub('Status', 'g_status', {}, { g: true }),
@@ -268,6 +337,18 @@
       R6: act('All out of bags', 'order', 'OutBag', '', 'bags'),
       R7: act('Gather bags', 'order', 'GatherBag', '', 'bags'),
       B: act('All follow if posing', 'order', 'FollowIfPosing', '', 'slavers')
+    }),
+    // All Trainers: DOM's trainer set (hired slavers + slave trainers), SkyrimNet_DOM_Menu.TrainersGroupOrder.
+    g_trainers: () => slots({
+      T: act('All follow me', 'named', 'follow'),
+      L1: act('All stand still', 'named', 'stand'),
+      L2: act('All wait here', 'named', 'wait'),
+      L3: act('All fight for me', 'status', 'fight', '1'),
+      L4: act('All praise', 'named', 'praise'),
+      L5: act('All re-equip inventory', 'named', 'equip'),
+      R1: act('Gather trainees', 'trainersall', 'gather'),
+      R2: act('Display trainees', 'trainersall', 'display'),
+      R3: act('Unload all trainees', 'trainersall', 'unload_all')
     }),
     g_status: () => slots({
       L1: act('All deny orgasm', 'status', 'noorgasm', '1'),
@@ -341,7 +422,7 @@
         L2: b.indexOf('wait') >= 0 ? sub('Waiting', 'wait') : act('Wait here', 'named', 'wait'),
         L3: act('Order to (favor)', 'named', 'favor'),
         L4: act('Inventory', 'named', 'inventory'),
-        L5: s.tied ? act('Untie', 'restrain', 'untie') : act('Put in bag', 'named', 'bag'),
+        L5: s.tied ? untieItem(s, 'Untie') : act('Put in bag', 'named', 'bag'),
         L6: sub('Tie up', 'restrain'),
         L7: sub('Pose for me', 'pose'),
         R1: act('Come here', 'named', 'come'),
@@ -416,15 +497,15 @@
     abuse: () => {
       const s = S();
       return slots({
-        T: sub('Punish (' + (s.punishN || 0) + ' reasons)', 'punish'),
+        T: sub('Punish (' + (s.punishN || 0) + ' reasons)', 'reason', { kind: 'punish' }),
         L1: sub('Insult', 'insult'),
         L2: sub('Threaten', 'threaten'),
-        L3: act('Scold', 'named', 'scold'),
+        L3: sub('Scold', 'reason', { kind: 'scold' }),
         L4: sub('Upkeeping', 'upkeep'),
         L5: act(s.marked ? 'Unmark slave' : 'Mark slave', 'named', 'mark'),
         L6: act(s.branded ? 'Unbrand slave' : 'Brand slave', 'named', 'brand'),
         L7: s.walk4 ? act('Walk normal', 'follow', 'walk4', '0') : act('Walk on 4', 'follow', 'walk4', '1'),
-        R1: sub('Praise (' + (s.praiseN || 0) + ' reasons)', 'praise'),
+        R1: sub('Praise (' + (s.praiseN || 0) + ' reasons)', 'reason', { kind: 'praise' }),
         R2: sub('Comfort', 'comfort'),
         R3: sub('Flatter', 'flatter'),
         R4: sub('Promise', 'promise'),
@@ -543,7 +624,7 @@
       return slots({
         T: v('Tie up', 'tie'), L1: v('Chains', 'chains'), L2: v('Post', 'post'), L3: v('Cage', 'cage'),
         L4: v('Cross', 'cross'), L5: v('Pillory', 'pillory'), L6: v('Wheel', 'wheel'),
-        L7: g ? act('Untie all', 'restrain', 'untie') : (s.restrained || s.tied ? act('Untie (' + (s.restrained || 'tied') + ')', 'restrain', 'untie') : null),
+        L7: g ? act('Untie all', 'restrain', 'untie') : (s.restrained || s.tied || gearOf(s).length ? untieItem(s, 'Untie (' + (s.restrained || (s.tied ? 'tied' : 'gear')) + ')') : null),
         R1: g ? null : (ctx.dd ? act('Bondage (SexLab overlay)', 'overlay') : null),
         R2: g ? null : sub('DOM gear', 'gear'),
         R3: sub('Jail', 'jail', {}, { g: g }),
@@ -599,7 +680,8 @@
         R3: act('DOM Info (overlay)', 'overlay'),
         R4: act('DOM Debug (overlay)', 'overlay'),
         R5: act('Diary', 'dom', 'diary'),
-        R6: act('Fix me', 'dom', 'fixme')
+        R6: act('Fix me', 'dom', 'fixme'),
+        R7: act('Trainer: ' + onoff(s.isTrainer), 'trainer', s.isTrainer ? 'demote' : 'promote')
       });
     },
     management: () => slots({
@@ -608,8 +690,6 @@
       L2: act(S().behaviour === 'travel' ? 'Travelling' : 'Go to base camp', 'trainer', 'travel'),
       L3: act(S().behaviour === 'guard' ? 'Guarding' : 'Guard here', 'trainer', 'guard'),
       R1: act('Gather trainees', 'trainer', 'gather'),
-      R2: sub('Add trainee', 'list', { listId: 'nontrainees', title: 'add trainee', run: id => ['trainer', 'add', id] }),
-      R3: sub('Unload trainee', 'list', { listId: 'trainees', title: 'unload trainee', run: id => ['trainer', 'unload_one', id] }),
       R4: act('Unload all trainees', 'trainer', 'unload_all')
     }),
     trainees: () => slots({
@@ -628,16 +708,16 @@
       L3: act('Mood', 'dom', 'mood'),
       L4: act('Status', 'dom', 'status'),
       R1: act('Open inventory', 'dom', 'inventory'),
-      R2: sub('Praise', 'praise'),
+      R2: sub('Praise', 'reason', { kind: 'praise' }),
       R3: sub('Comfort', 'comfort'),
-      R4: ctx.kind === 'slaver' ? act('Dismiss slaver', 'dom', 'dismiss') : act('Recruit slaver', 'dom', 'recruit')
+      R4: S().hired ? act('Dismiss slaver', 'dom', 'dismiss') : (ctx.kind === 'npc' ? act('Recruit slaver', 'dom', 'recruit') : null)
     }),
     npc_abuse: () => slots({
-      L1: sub('Punish', 'punish'),
+      L1: sub('Punish', 'reason', { kind: 'punish' }),
       L2: sub('Upkeeping', 'upkeep'),
       L3: sub('Insult', 'insult'),
       L4: act('Feed', 'named', 'feed'),
-      R1: sub('Praise', 'praise'),
+      R1: sub('Praise', 'reason', { kind: 'praise' }),
       R2: act('Hug', 'sexlab', 'hug'),
       R3: sub('Flatter', 'flatter'),
       R4: S().walk4 ? act('Walk normal', 'follow', 'walk4', '0') : act('Walk on 4', 'follow', 'walk4', '1')
@@ -653,46 +733,83 @@
       R4: act('Equip no clothes', 'named', 'naked')
     }),
 
+    // ===== reason -> method (z-plan 2026-11-30): the last pick runs, no Start =====
+    reason: (args) => reasonRing(args),
+    method: (args) => methodRing(args),
+
     // ===== setters (hub = Start) =====
-    punish: (args) => setterPunish(args),
-    praise: (args) => setterPraise(args),
     variant: (args) => setterVariant(args),
+    untie: (args) => setterUntie(args),
     sex: (args) => setterSex(args),
     list: (args) => listRing(args)
   };
 
-  // ---------- setter: punish ----------
+  // Papyrus replies come back pool-recased ("trainees" -> "Trainees" via DOM_MCM's header), so the cache key ignores case.
+  function listKey(id, arg) { return (id + '|' + (arg || '')).toLowerCase(); }
   function needList(id, arg) {
-    const key = id + '|' + (arg || '');
+    const key = listKey(id, arg);
     if (!(key in lists)) { lists[key] = null; send(enc(['list', id, arg || ''])); }
     return lists[key];
   }
-  function setterPunish(a) {
-    const reasons = needList('punish_reasons');
-    const types = needList('punish_types');
-    if (a.reason === undefined && reasons && reasons.length) a.reason = reasons[0].v;
-    if (a.type === undefined && types && types.length) a.type = types[0].v;
-    const m = {
-      T: fn('Reason: ' + (a.reason || '...'), () => push('list', { listId: 'punish_reasons', title: 'reason', pick: it => { a.reason = it.v; } }))
-    };
-    fillRadios(m, types, a.type, v => { a.type = v; });
+
+  // ---------- reason ring (Scold / Punish / Praise) ----------
+  // Reasons around the ring; the hub holds an optional custom message (narration only, DOM gets the reason).
+  // Scold: the reason pick runs. Punish / Praise: the method ring follows (Praise with one type runs here).
+  // Scold uses DOM's punishment reasons (DOM_Mind.StartScolding resolves the name in that list).
+  const REASON_LIST = { scold: 'punish_reasons', punish: 'punish_reasons', praise: 'praise_reasons' };
+  const TYPE_LIST = { punish: 'punish_types', praise: 'praise_types' };
+  const TYPE_DEFAULT = { punish: 'pain', praise: 'tell' };
+  const RING_KEYS = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'T'];
+  // Pick mode (a.pick, Papyrus WheelOpenReason: rape / torture / heal / SexLab Punish panel): the wheel opens here, the pick
+  // goes back as reason|mode|reason|custom, and the hub's custom text replaces the reason (B runs it on its own).
+  function reasonRing(a) {
+    const kind = a.kind || 'punish';
+    const items = needList(REASON_LIST[kind] || 'punish_reasons', a.pick ? 'pick' : '');
+    if (TYPE_LIST[kind] && !a.pick) needList(TYPE_LIST[kind]);               // prefetch the methods
+    let m = {};
+    if (!items) m.T = off('loading...');
+    else {
+      const per = 15;
+      const pages = Math.max(1, Math.ceil(items.length / per));
+      const page = (a.page || 0) % pages;
+      items.slice(page * per, page * per + per).forEach((it, i) => {
+        m[RING_KEYS[i]] = fn(it.l, () => afterReason(a, it.v));
+      });
+      if (items.length === 0) m.T = off('no reasons');
+      if (pages > 1) m.B = fn('More (' + (page + 1) + '/' + pages + ')', () => { a.page = (page + 1) % pages; render(); }, { stay: true });
+      else if (a.pick && a.custom) m.B = fn('▶ ' + a.custom, () => afterReason(a, a.custom));
+    }
     const out = slots(m);
-    out.hub = { label: '▶ Start', start: true, run: () => ['punish', a.reason || 'being a bad slave', a.type || 'pain'] };
+    out.hub = { label: a.custom ? 'custom ✓' : (a.pick ? 'custom\nreason' : 'custom\nmessage'), fn: () => openDialog(a), on: !!a.custom };
     return out;
   }
-  function setterPraise(a) {
-    const reasons = needList('praise_reasons');
-    const types = needList('praise_types');
-    if (a.reason === undefined && reasons && reasons.length) a.reason = reasons[0].v;
-    if (a.type === undefined && types && types.length) a.type = types[0].v;
-    const m = {
-      T: fn('Reason: ' + (a.reason || '...'), () => push('list', { listId: 'praise_reasons', title: 'reason', pick: it => { a.reason = it.v; } }))
-    };
-    fillRadios(m, types, a.type, v => { a.type = v; });
-    const out = slots(m);
-    out.hub = { label: '▶ Start', start: true, run: () => ['praise', a.reason || '', a.type || 'tell'] };
-    return out;
+  function afterReason(a, reason) {
+    const kind = a.kind || 'punish';
+    const custom = a.custom || '';
+    if (a.pick) { runParts(['reason', a.mode, reason, custom]); return; }
+    if (kind === 'scold') { runParts(['scold', reason, custom]); return; }
+    const types = lists[listKey(TYPE_LIST[kind])];
+    if (kind === 'praise' && types && types.length <= 1) {
+      runParts(['praise', reason, types.length ? types[0].v : TYPE_DEFAULT.praise, custom]);
+      return;
+    }
+    push('method', { kind: kind, reason: reason, custom: custom });
   }
+  // ---------- method ring: T goes back to the reasons, a method pick runs ----------
+  function methodRing(a) {
+    const kind = a.kind || 'punish';
+    let items = needList(TYPE_LIST[kind] || 'punish_types');
+    const m = { T: fn('reason: ' + a.reason, () => back()) };
+    if (!items) m.L4 = off('loading...');
+    else {
+      if (items.length === 0) items = [{ v: TYPE_DEFAULT[kind] || 'pain', l: TYPE_DEFAULT[kind] || 'pain' }];
+      items.slice(0, 14).forEach((it, i) => {
+        m[RING_KEYS[i]] = fn(it.l, () => runParts([kind, a.reason, it.v, a.custom || '']));
+      });
+    }
+    return slots(m);
+  }
+
   // L1-L7, R1-R7 radios from a list (14 at most)
   function fillRadios(m, items, cur, set, maxN) {
     if (!items) { m.L4 = off('loading...'); return; }
@@ -721,6 +838,39 @@
     m.B = fn((a.variant === 'random' ? '● ' : '○ ') + 'Random', () => { a.variant = 'random'; render(); }, { stay: true, sel: a.variant === 'random' });
     const out = slots(m);
     out.hub = { label: '▶ Start', start: true, run: () => ['restrain', a.kind, a.variant, a.gag ? '1' : '0', a.blind ? '1' : '0'] };
+    return out;
+  }
+  // ---------- setter: Untie (checkpoint-15) ----------
+  // s.gear (SkyrimNet_DOM_Menu.UntieGear): items the slave wears, in removal order. One item: the button removes it.
+  // More: an inner ring of toggles (all on), hub Remove sends restrain|untie|<csv>. No gear list: DOM's untie-all.
+  const GEAR_LABEL = { tie: 'Restraints', gag: 'Gag', blind: 'Blindfold', cuffs: 'Cuffs', plugA: 'Anal plug', plugV: 'Vaginal plug' };
+  const GEAR_SLOT = { tie: 'L2', gag: 'L3', blind: 'L4', cuffs: 'R2', plugA: 'R3', plugV: 'R4' };
+  // Ids come from Papyrus StringUtil.Split, so the string pool may recase them ("gag" -> "Gag", KNOWLEDGEBASE
+  // "Pool recases values"): match ignoring case and send the canonical id back.
+  const GEAR_ID = {};
+  Object.keys(GEAR_LABEL).forEach(id => { GEAR_ID[id.toLowerCase()] = id; });
+  function gearOf(s) { return (Array.isArray(s.gear) ? s.gear : []).map(id => GEAR_ID[String(id).toLowerCase()]).filter(Boolean); }
+  function untieItem(s, label) {
+    const gear = gearOf(s);
+    if (gear.length === 1) return act('Remove ' + GEAR_LABEL[gear[0]].toLowerCase(), 'restrain', 'untie', gear[0]);
+    if (gear.length > 1) return sub(label, 'untie', { gear: gear });
+    return act(label, 'restrain', 'untie');
+  }
+  function setterUntie(a) {
+    const gear = a.gear || gearOf(S());
+    if (!a.offs) a.offs = {};
+    // Display only: Papyrus (TM_DoUntieItems) unties a tied slave whose cuffs come off, else DOM re-ropes the arms.
+    const tieToo = gear.indexOf('tie') >= 0 && a.offs.tie && gear.indexOf('cuffs') >= 0 && !a.offs.cuffs;
+    const picked = gear.filter(id => !a.offs[id] || (id === 'tie' && tieToo));
+    const m = { T: off('Remove: ' + (picked.length ? picked.map(id => GEAR_LABEL[id].toLowerCase()).join(', ') : 'nothing')) };
+    gear.forEach(id => {
+      const on = !a.offs[id];
+      m[GEAR_SLOT[id]] = fn(GEAR_LABEL[id] + ': ' + onoff(on), () => { a.offs[id] = on; render(); }, { stay: true, on: on });
+    });
+    const out = slots(m);
+    out.hub = picked.length
+      ? { label: '▶ Remove', start: true, run: () => ['restrain', 'untie', gear.filter(id => !a.offs[id]).join(',')] }
+      : { label: 'nothing\npicked', fn: () => {} };
     return out;
   }
   function labelOf(items, v) {
@@ -828,12 +978,16 @@
   }
   function close() {
     dbg('close() ctx=' + !!ctx);
+    closePicker();
+    closeDialog();
     document.getElementById('wrap').classList.add('hidden');
     ctx = null;
     stack = [];
     send('close');
   }
   function runParts(parts) {
+    closePicker();
+    closeDialog();
     const verb = inGroup() ? 'rung' : 'run';
     document.getElementById('wrap').classList.add('hidden');
     send(enc([verb].concat(parts)));
@@ -844,8 +998,8 @@
     if (!current) return;
     if (i === 16) {
       const h = current.hub;
-      if (h && h.start) { runParts(h.run()); return; }
-      back();
+      if (h && h.start) { runParts(h.run()); }
+      else if (h && h.fn) { h.fn(); }
       return;
     }
     const s = current[i];
@@ -857,19 +1011,21 @@
 
   // ---------- render ----------
   function ringTitle() {
-    const t = top();
-    if (t && t.g) return 'all slaves';
-    return ctx.title || '';
+    if (ctx.start) return ctx.start.title || ctx.title || '';                 // pick mode: no pulldown
+    return (ctx.title || '') + ' ▾';
   }
   function crumbText() {
-    return stack.slice(1).map(x => (x.args && x.args.title) || x.id.replace(/^g_/, '').replace(/_/g, ' ')).join(' › ');
+    return stack.slice(1).map(x => (x.args && x.args.title) ||
+      (x.id === 'reason' ? (x.args.kind || 'punish') + ' reason' : x.id === 'method' ? 'method' : x.id.replace(/^g_/, '').replace(/_/g, ' '))).join(' › ');
   }
   function render() {
     if (!ctx) return;
     const t = top();
     const def = RINGS[t.id];
     current = def ? def(t.args) : slots({});
-    document.getElementById('title').textContent = ringTitle();
+    const title = document.getElementById('title');
+    title.textContent = ringTitle();
+    title.classList.toggle('hot', hot === TITLE);
     document.getElementById('crumb').textContent = crumbText();
     const host = document.getElementById('slots');
     let html = '';
@@ -886,24 +1042,201 @@
     host.innerHTML = html;
     const hub = document.getElementById('hub');
     const h = current.hub;
-    hub.textContent = h ? h.label : (stack.length <= 1 ? 'Close' : 'Back');
-    hub.className = (h && h.start ? 'start' : '') + (hot === 16 ? ' hot' : '');
+    hub.textContent = h ? h.label : '';
+    hub.className = !h ? 'none' : (h.start ? 'start' : '') + (h.on ? ' on' : '') + (hot === 16 ? ' hot' : '');
   }
+  // ---------- actor pulldown ----------
+  const bucket = a => (a.s && a.t) ? 0 : a.s ? 1 : a.t ? 2 : 3;
+  function pickerRows() {
+    const rows = [[{ label: 'All Slaves', id: '', role: 'allslaves', hdr: true }, { label: 'All Trainers', id: '', role: 'alltrainers', hdr: true }]];
+    actors.slice().sort((a, b) => bucket(a) - bucket(b) || (a.d || 0) - (b.d || 0)).forEach(a => {
+      if (a.s || a.t) {
+        rows.push([a.s ? { label: 'Slave ' + a.name, id: a.id, role: 'slave' } : null,
+          a.t ? { label: 'Trainer ' + a.name, id: a.id, role: 'trainer' } : null]);
+      } else {
+        rows.push([{ label: a.name, id: a.id, role: 'npc', span: true }]);
+      }
+    });
+    return rows;
+  }
+  function isCurrent(cell) {
+    const sel = (ctx && ctx.sel) || {};
+    if (cell.role !== sel.role) return false;
+    return cell.role === 'allslaves' || cell.role === 'alltrainers' || String(cell.id) === String(sel.id);
+  }
+  function openPicker() {
+    if (ctx && ctx.start) return;                                             // pick mode keeps its one slave
+    const rows = pickerRows();
+    let r = 0, c = 0;
+    rows.forEach((row, ri) => row.forEach((cell, ci) => { if (cell && isCurrent(cell)) { r = ri; c = ci; } }));
+    picker = { rows: rows, r: r, c: c };
+    renderPicker();
+  }
+  function closePicker() {
+    picker = null;
+    document.getElementById('picker').classList.add('hidden');
+  }
+  function renderPicker() {
+    const el = document.getElementById('picker');
+    if (!picker) { el.classList.add('hidden'); return; }
+    let html = '';
+    picker.rows.forEach((row, ri) => {
+      html += '<div class="prow">';
+      row.forEach((cell, ci) => {
+        if (!cell) { html += '<div class="pcell empty"></div>'; return; }
+        const cls = ['pcell'];
+        if (cell.hdr) cls.push('hdr');
+        if (isCurrent(cell)) cls.push('cur');
+        if (ri === picker.r && ci === picker.c) cls.push('hot');
+        html += '<div class="' + cls.join(' ') + '" data-r="' + ri + '" data-c="' + ci + '">' + esc(cell.label) + '</div>';
+      });
+      html += '</div>';
+    });
+    el.innerHTML = html;
+    el.classList.remove('hidden');
+    const h = el.querySelector('.pcell.hot');
+    if (h && h.scrollIntoView) h.scrollIntoView({ block: 'nearest' });
+  }
+  function pickerMove(dx, dy) {
+    if (!picker) return;
+    const rows = picker.rows;
+    if (dy) {
+      const r = picker.r + dy;
+      if (r < 0 || r >= rows.length) return;
+      const row = rows[r];
+      let c = row.length === 1 ? 0 : picker.c;
+      if (!row[c]) c = row.findIndex(x => !!x);
+      picker.r = r; picker.c = c;
+    } else if (dx) {
+      const row = rows[picker.r];
+      const c = picker.c + dx;
+      if (c < 0 || c >= row.length || !row[c]) return;
+      picker.c = c;
+    }
+    renderPicker();
+  }
+  function pickerChoose(r, c) {
+    if (!picker) return;
+    const cell = (picker.rows[r] || [])[c];
+    if (!cell) return;
+    closePicker();
+    if (isCurrent(cell)) return;
+    dbg('sel ' + cell.role + ' ' + cell.id);
+    send(enc(['sel', cell.id, cell.role]));
+  }
+
   function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
+  // ---------- custom message dialog ----------
+  // Accept stores the text on the reason ring's args (empty clears it) and returns to the ring; Reject / Esc keeps the old text.
+  function openDialog(a) {
+    closePicker();
+    dlg = { a: a, f: 0 };
+    const t = document.getElementById('dlgText');
+    t.value = a.custom || '';
+    document.getElementById('dlg').classList.remove('hidden');
+    renderDialog();
+    try { t.setSelectionRange(t.value.length, t.value.length); } catch (e) {}
+    dbg('dialog open');
+  }
+  function closeDialog() {
+    if (!dlg) return;
+    dlg = null;
+    try { document.getElementById('dlgText').blur(); } catch (e) {}
+    document.getElementById('dlg').classList.add('hidden');
+  }
+  function renderDialog() {
+    if (!dlg) return;
+    const t = document.getElementById('dlgText');
+    t.classList.toggle('hot', dlg.f === 0);
+    document.getElementById('dlgOk').classList.toggle('hot', dlg.f === 1);
+    document.getElementById('dlgNo').classList.toggle('hot', dlg.f === 2);
+    try { if (dlg.f === 0) t.focus(); else t.blur(); } catch (e) {}
+  }
+  function dialogAccept() {
+    if (!dlg) return;
+    const v = document.getElementById('dlgText').value.replace(/\s+/g, ' ').trim();
+    dlg.a.custom = v;
+    dbg('dialog accept len=' + v.length);
+    closeDialog();
+    render();
+  }
+  function dialogReject() {
+    if (!dlg) return;
+    dbg('dialog reject');
+    closeDialog();
+    render();
+  }
+  // Text field focused: only Esc, Enter and Down are the dialog's; letters, Backspace, Left / Right and the
+  // wheel hotkey type into the field. Buttons focused: arrows move, Enter / Space press.
+  function dialogKey(e) {
+    const k = e.keyCode;
+    const typing = dlg.f === 0;
+    if (k === 27) { e.preventDefault(); dialogReject(); return; }             // Esc / gamepad B
+    if (k === 13 || (k === 32 && !typing)) { e.preventDefault(); if (dlg.f === 2) dialogReject(); else dialogAccept(); return; }
+    if (k === 40 && typing) { e.preventDefault(); dlg.f = 1; renderDialog(); return; }
+    if (typing) return;
+    if (k === 38) { e.preventDefault(); dlg.f = 0; renderDialog(); return; }
+    if (k === 37) { e.preventDefault(); dlg.f = 1; renderDialog(); return; }
+    if (k === 39) { e.preventDefault(); dlg.f = 2; renderDialog(); return; }
+    if (k === 8) { e.preventDefault(); dlg.f = 0; renderDialog(); return; }
+  }
+  document.getElementById('dlgOk').addEventListener('click', e => { e.stopPropagation(); dialogAccept(); });
+  document.getElementById('dlgNo').addEventListener('click', e => { e.stopPropagation(); dialogReject(); });
+  document.getElementById('dlgText').addEventListener('mousedown', () => { if (dlg) { dlg.f = 0; renderDialog(); } });
+  document.getElementById('dlg').addEventListener('mouseover', e => {
+    const el = e.target.closest('.dbtn');
+    if (el && dlg) { dlg.f = Number(el.getAttribute('data-d')); renderDialog(); }
+  });
+
   // ---------- input ----------
+  // A game click still in flight when the wheel opens (attack-clicking a whip as the torture ring opens) must not
+  // pick a slot or close the wheel: clicks in the first OPEN_GRACE_MS after domWheelOpen are ignored.
+  const OPEN_GRACE_MS = 400;
+  let openedAt = 0;
+  function freshClick(what) {
+    if (Date.now() - openedAt >= OPEN_GRACE_MS) return false;
+    dbg('click ignored fresh ' + what);
+    return true;
+  }
   document.getElementById('slots').addEventListener('click', e => {
     const el = e.target.closest('.slot');
-    if (el) activate(Number(el.getAttribute('data-i')));
+    if (el && !freshClick('slot')) activate(Number(el.getAttribute('data-i')));
   });
   document.getElementById('slots').addEventListener('mouseover', e => {
     const el = e.target.closest('.slot');
     if (el) setHot(Number(el.getAttribute('data-i')));
   });
-  document.getElementById('hub').addEventListener('click', () => activate(16));
+  document.getElementById('hub').addEventListener('click', () => { if (!freshClick('hub')) activate(16); });
   document.getElementById('hub').addEventListener('mouseover', () => setHot(16));
-  document.getElementById('veil').addEventListener('click', () => back());
-  document.addEventListener('contextmenu', e => { e.preventDefault(); if (ctx) back(); });
+  document.getElementById('title').addEventListener('click', () => { if (picker) closePicker(); else openPicker(); });
+  document.getElementById('title').addEventListener('mouseover', () => setHot(TITLE));
+  document.getElementById('picker').addEventListener('click', e => {
+    const el = e.target.closest('.pcell');
+    if (el && !el.classList.contains('empty')) pickerChoose(Number(el.getAttribute('data-r')), Number(el.getAttribute('data-c')));
+  });
+  document.getElementById('picker').addEventListener('mouseover', e => {
+    const el = e.target.closest('.pcell');
+    if (!el || !picker || el.classList.contains('empty')) return;
+    const r = Number(el.getAttribute('data-r')), c = Number(el.getAttribute('data-c'));
+    if (r === picker.r && c === picker.c) return;
+    picker.r = r; picker.c = c;
+    document.querySelectorAll('.pcell.hot').forEach(x => x.classList.remove('hot'));
+    el.classList.add('hot');
+  });
+  // Pick mode (ctx.start): a click beside the ring does nothing; Esc / gamepad B / right-click cancel.
+  document.getElementById('veil').addEventListener('click', () => {
+    if (freshClick('veil')) return;
+    if (dlg) dialogReject();
+    else if (picker) closePicker();
+    else if (ctx && ctx.start && stack.length <= 1) dbg('veil ignored pick');
+    else back();
+  });
+  document.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    if (freshClick('contextmenu')) return;
+    if (dlg) dialogReject(); else if (picker) closePicker(); else if (ctx) back();
+  });
   document.addEventListener('mousedown', e => { if (e.button === 2 && ctx) { e.preventDefault(); } });
 
   function setHot(i) {
@@ -913,15 +1246,17 @@
     const el = document.querySelector('.slot[data-i="' + i + '"]');
     if (el) el.classList.add('hot');
     document.getElementById('hub').classList.toggle('hot', i === 16);
+    document.getElementById('title').classList.toggle('hot', i === TITLE);
   }
   // Arrow keys (and the gamepad's d-pad / left stick in Magelight's "keys" style): nearest slot that way.
   function moveHot(dx, dy) {
     if (!current) return;
-    const from = hot >= 0 && hot < 16 ? slotCentre(hot) : { x: 0, y: 0 };
+    if (dy < 0 && (hot === 0 || hot === -1)) { setHot(TITLE); return; }     // Up from T / nothing hot: pulldown
+    const from = hot === TITLE ? { x: 0, y: -44 } : (hot >= 0 && hot < 16 ? slotCentre(hot) : { x: 0, y: 0 });
     let best = -1, bestScore = Infinity;
     const cands = [];
     for (let i = 0; i < 16; i++) if (current[i] && !current[i].off) cands.push(i);
-    cands.push(16);
+    if (current.hub) cands.push(16);
     cands.forEach(i => {
       if (i === hot) return;
       const c = i === 16 ? { x: 0, y: 0 } : slotCentre(i);
@@ -933,14 +1268,35 @@
       if (score < bestScore) { bestScore = score; best = i; }
     });
     if (best >= 0) setHot(best);
+    else if (dy < 0) setHot(TITLE);                                           // nothing above: the pulldown
   }
   document.addEventListener('keydown', e => {
     dbg('keydown ' + e.keyCode + ' ctx=' + !!ctx + ' depth=' + stack.length);
-    if (!ctx) return;
+    // Safety net: Escape with no wheel open still releases UI mode (the page captured Escape). A hidden wheel counts as
+    // closed: runParts hides it but keeps ctx until the next open.
+    if (!ctx || document.getElementById('wrap').classList.contains('hidden')) { if (e.keyCode === 27) { e.preventDefault(); send('close'); } return; }
     const k = e.keyCode;
+    if (dlg) { dialogKey(e); return; }                                        // custom message dialog owns the keys
+    if (picker) {                                                              // pulldown open: it owns the keys
+      if (ctx.vk && k === ctx.vk) { e.preventDefault(); close(); return; }
+      if (k === 27 || k === 8) { e.preventDefault(); closePicker(); return; }
+      if (k === 13 || k === 32) { e.preventDefault(); pickerChoose(picker.r, picker.c); return; }
+      if (k === 37) { e.preventDefault(); pickerMove(-1, 0); return; }
+      if (k === 39) { e.preventDefault(); pickerMove(1, 0); return; }
+      if (k === 38) { e.preventDefault(); pickerMove(0, -1); return; }
+      if (k === 40) { e.preventDefault(); pickerMove(0, 1); return; }
+      return;
+    }
     if (k === 27) { e.preventDefault(); back(); return; }                       // Esc / gamepad B
     if (ctx.vk && k === ctx.vk) { e.preventDefault(); close(); return; }       // the wheel key again
-    if (k === 13 || k === 32) { e.preventDefault(); if (hot >= 0) activate(hot); else setHot(16); return; }
+    if (k === 13 || k === 32) {
+      e.preventDefault();
+      if (hot === TITLE) openPicker();
+      else if (hot >= 0) activate(hot);
+      else if (current && current[0] && !current[0].off) setHot(0);          // nothing hot: top slot
+      else moveHot(0, 1);
+      return;
+    }
     if (k === 8) { e.preventDefault(); back(); return; }
     if (k === 37) { e.preventDefault(); moveHot(-1, 0); return; }
     if (k === 39) { e.preventDefault(); moveHot(1, 0); return; }
@@ -952,15 +1308,23 @@
   window.domWheelOpen = function (json) {
     dbg('open entry type=' + typeof json + ' len=' + (json && json.length) + ' head=' + String(json).slice(0, 300));
     let data;
-    try { data = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { dbg('open parse FAILED ' + (e && e.message)); return; }
-    dbg('open parsed kind=' + (data && data.kind));
+    // Papyrus pool recasing can turn a bare literal into NULL / TRUE / FALSE (KNOWLEDGEBASE, 2026-11-29).
+    if (typeof json === 'string') json = json.replace(/:\s*(null|true|false)\b/gi, (m, w) => ':' + w.toLowerCase());
+    try { data = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) {
+      // Never leave UI mode on with Escape captured and nothing drawn: close so Papyrus releases input.
+      dbg('open parse FAILED ' + (e && e.message) + ' -> close');
+      ctx = null; stack = [];
+      send('close');
+      return;
+    }
+    dbg('open parsed kind=' + (data && data.kind) + ' gear=' + JSON.stringify(data && data.state && data.state.gear));
+    openedAt = Date.now();
     ctx = data || {};
-    // Papyrus string values arrive in the string pool's casing ("slave" -> "Slave"; KNOWLEDGEBASE "pool recases values").
-    ctx.kind = String(ctx.kind || 'group').toLowerCase();
-    if (ctx.state && typeof ctx.state.behaviour === 'string') ctx.state.behaviour = ctx.state.behaviour.toLowerCase();
-    Object.keys(lists).forEach(k => delete lists[k]);
-    stack = [{ id: 'root', args: {}, g: ctx.kind === 'group' }];
-    hot = -1;
+    actors = Array.isArray(ctx.actors) ? ctx.actors : [];
+    delete ctx.actors;
+    normalize(ctx);
+    closePicker();
+    resetRoot();
     captureEscape();
     document.getElementById('wrap').classList.remove('hidden');
     try {
@@ -974,11 +1338,42 @@
     dbg('open render done slots=' + document.querySelectorAll('#slots .slot').length + ' wrapHidden=' + w.classList.contains('hidden') +
       ' rect=' + Math.round(r.width) + 'x' + Math.round(r.height) + ' view=' + window.innerWidth + 'x' + window.innerHeight);
   };
+  // Papyrus string values arrive in the string pool's casing ("slave" -> "Slave"; KNOWLEDGEBASE "pool recases values").
+  function normalize(c) {
+    c.kind = String(c.kind || 'gslaves').toLowerCase();
+    c.sel = c.sel || {};
+    c.sel.role = String(c.sel.role || '').toLowerCase();
+    c.sel.id = c.sel.id === undefined || c.sel.id === null ? '' : String(c.sel.id);
+    if (c.state && typeof c.state.behaviour === 'string') c.state.behaviour = c.state.behaviour.toLowerCase();
+    if (c.start) ['ring', 'kind', 'mode'].forEach(k => { c.start[k] = String(c.start[k] || '').toLowerCase(); });
+  }
+  // Pick mode (ctx.start, WheelOpenReason) opens straight on the Reason ring; Back / Esc there closes the wheel.
+  function resetRoot() {
+    Object.keys(lists).forEach(k => delete lists[k]);
+    if (ctx.start && ctx.start.ring === 'reason') {
+      stack = [{ id: 'reason', args: { kind: ctx.start.kind || 'punish', mode: ctx.start.mode, pick: true }, g: false }];
+    } else {
+      stack = [{ id: 'root', args: {}, g: isGroupKind(ctx.kind) }];
+    }
+    hot = -1;
+  }
+  // Pulldown pick answered by Papyrus (WheelSelect): new target / state, same open wheel and actor list.
+  window.domWheelRetarget = function (json) {
+    if (!ctx) return;
+    let data;
+    if (typeof json === 'string') json = json.replace(/:\s*(null|true|false)\b/gi, (m, w) => ':' + w.toLowerCase());
+    try { data = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { dbg('retarget parse FAILED ' + (e && e.message)); return; }
+    ['kind', 'title', 'sel', 'target', 'state', 'dd'].forEach(k => { ctx[k] = data[k]; });
+    normalize(ctx);
+    dbg('retarget kind=' + ctx.kind + ' sel=' + ctx.sel.role + ' ' + ctx.sel.id);
+    resetRoot();
+    render();
+  };
   window.domWheelList = function (json) {
     let data;
     try { data = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { return; }
     if (!data || !data.id) return;
-    lists[data.id + '|' + (data.arg || '')] = data.items || [];
+    lists[listKey(data.id, data.arg)] = data.items || [];
     render();
   };
   captureEscape();

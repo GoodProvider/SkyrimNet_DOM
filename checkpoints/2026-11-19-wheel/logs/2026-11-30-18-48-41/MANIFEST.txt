@@ -1,0 +1,3 @@
+246123 2026-11-30 18:31:27.378187700 -0800 /c/Users/bhuff/OneDrive/Documents/my games/Skyrim Special Edition/Logs/Script/Papyrus.0.log
+32066 2026-11-30 18:31:20.630442200 -0800 /c/Users/bhuff/OneDrive/Documents/my games/Skyrim Special Edition/SKSE/SkyrimNet_DOM.log
+113980 2026-11-30 18:31:42.589371100 -0800 /c/Users/bhuff/OneDrive/Documents/my games/Skyrim Special Edition/SKSE/Magelight.log

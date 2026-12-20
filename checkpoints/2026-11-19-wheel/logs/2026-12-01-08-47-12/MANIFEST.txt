@@ -1,0 +1,4 @@
+98384 2026-12-01 08:45:11.244921100 -0800 C:\Users\bhuff\OneDrive\Documents\my games\Skyrim Special Edition\SKSE\SkyrimNet_DOM.log
+206692 2026-12-01 08:45:11.162513100 -0800 C:\Users\bhuff\OneDrive\Documents\my games\Skyrim Special Edition\SKSE\SkyrimNet_SexLab.log
+233952 2026-12-01 08:45:11.193826200 -0800 C:\Users\bhuff\OneDrive\Documents\my games\Skyrim Special Edition\SKSE\Magelight.log
+403971 2026-12-01 08:44:35.745068700 -0800 C:\Users\bhuff\OneDrive\Documents\my games\Skyrim Special Edition\Logs\Script\Papyrus.0.log

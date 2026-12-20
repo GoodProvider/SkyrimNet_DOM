@@ -124,6 +124,81 @@ String Function KEY_TORTURE_DAMAGE() global
     return "skyrimnet_dom.torture_damage"
 EndFunction
 
+; Injury Engine narration reason (StorageUtil on the slave, read by Injury_Engine_Main.ReasonFor / ReasonHeld): the
+; sentence ends Injury Engine's torture start / switch narrations of that torturer, so the slave hears why. Real-time
+; stamps. _wait holds the start line while the player picks a reason; _expected (ScanCaptureAliases) makes a new
+; torture's start line wait briefly for OnInjuryTorture's decision.
+String Function KEY_IE_REASON() global
+    return "injury_engine.narration_reason"
+EndFunction
+
+String Function KEY_IE_REASON_BY() global
+    return "injury_engine.narration_reason_by"
+EndFunction
+
+String Function KEY_IE_REASON_TIME() global
+    return "injury_engine.narration_reason_time"
+EndFunction
+
+String Function KEY_IE_REASON_WAIT() global
+    return "injury_engine.narration_reason_wait"
+EndFunction
+
+String Function KEY_IE_REASON_EXPECTED() global
+    return "injury_engine.narration_reason_expected"
+EndFunction
+
+; The reason Injury Engine appends to the torturer's narrations; ends any wait.
+Function SetNarrationReason(Actor slaveActor, Actor torturer, String text) global
+    StorageUtil.SetStringValue(slaveActor, KEY_IE_REASON(), text)
+    StorageUtil.SetFormValue(slaveActor, KEY_IE_REASON_BY(), torturer)
+    StorageUtil.SetFloatValue(slaveActor, KEY_IE_REASON_TIME(), Utility.GetCurrentRealTime())
+    StorageUtil.UnsetFloatValue(slaveActor, KEY_IE_REASON_WAIT())
+EndFunction
+
+; A reason is on its way (the player's list is open): Injury Engine holds the start line up to seconds. text is the
+; provisional reason, sent if the hold runs out. The wait is written first: Injury Engine may read between these calls,
+; and a fresh reason with no wait counts as decided (the provisional reason went out before the player's pick).
+Function NarrationReasonPending(Actor slaveActor, Actor torturer, String text, Float seconds) global
+    StorageUtil.SetFloatValue(slaveActor, KEY_IE_REASON_WAIT(), Utility.GetCurrentRealTime() + seconds)
+    StorageUtil.SetFormValue(slaveActor, KEY_IE_REASON_BY(), torturer)
+    StorageUtil.SetStringValue(slaveActor, KEY_IE_REASON(), text)
+    StorageUtil.SetFloatValue(slaveActor, KEY_IE_REASON_TIME(), Utility.GetCurrentRealTime())
+EndFunction
+
+; Decided: no reason for this torturer (not a punishment). Releases a held start line at once.
+Function NarrationReasonNone(Actor slaveActor, Actor torturer) global
+    SetNarrationReason(slaveActor, torturer, "")
+EndFunction
+
+; Every accepted torture batch: keeps the reason fresh for this torturer (Injury Engine drops it 20 s after the stamp).
+Function TouchNarrationReason(Actor slaveActor, Actor torturer) global
+    StorageUtil.SetFormValue(slaveActor, KEY_IE_REASON_BY(), torturer)
+    StorageUtil.SetFloatValue(slaveActor, KEY_IE_REASON_TIME(), Utility.GetCurrentRealTime())
+EndFunction
+
+Function ClearNarrationReason(Actor slaveActor) global
+    StorageUtil.UnsetStringValue(slaveActor, KEY_IE_REASON())
+    StorageUtil.UnsetFormValue(slaveActor, KEY_IE_REASON_BY())
+    StorageUtil.UnsetFloatValue(slaveActor, KEY_IE_REASON_TIME())
+    StorageUtil.UnsetFloatValue(slaveActor, KEY_IE_REASON_WAIT())
+EndFunction
+
+; "Bob is punishing Nina because Nina refused ..." / "... for no reason." with names only (Injury Engine narration
+; uses no pronouns: followers read a bare "she" as the player).
+String Function TortureReasonSentence(Actor torturer, Actor slaveActor, String reason) global
+    String slaveName = slaveActor.GetDisplayName()
+    String why = " for no reason"
+    if reason != "no reason"
+        why = ReasonClause(torturer, slaveActor, reason, slaveName)
+        if why == ""
+            why = "of " + ReasonLabel(reason)
+        endif
+        why = " because " + why
+    endif
+    return torturer.GetDisplayName() + " is punishing " + slaveName + why + "."
+EndFunction
+
 ; True when the running pain punishment is the one the bridge already named. DOM may start a punishment itself
 ; (its OnHit, before Injury Engine's event) with its own reason; StartPunishingByIndex resets whipping_pain_damage
 ; and EndPunishing resets whipping_reason, so either one changing means a new punishment.
@@ -225,6 +300,7 @@ Bool Function EndStalePainPunishment(Actor slaveActor, DOM_Actor slave, Actor ab
     StorageUtil.UnsetStringValue(slaveActor, KEY_PAIN_METHOD())
     StorageUtil.UnsetIntValue(slaveActor, KEY_TORTURE_REASON_INDEX())
     StorageUtil.UnsetIntValue(slaveActor, KEY_TORTURE_DAMAGE())
+    ClearNarrationReason(slaveActor)
     return true
 EndFunction
 
@@ -251,12 +327,27 @@ Function NameRunningPunishment(Actor slaveActor, DOM_Mind mind, String reason) g
     else
         mind.whipping_reason = main.Get_Punishment_To_Index(REASON_BAD_SLAVE())
     endif
-    mind.whipping_reason_name = reason
+    ; The name is text DOM shows; a placeholder name ("undefined020") gets its label, the index stays DOM's.
+    String label = ReasonLabel(reason)
+    if label == ""
+        label = reason
+    endif
+    mind.whipping_reason_name = label
     StorageUtil.SetIntValue(slaveActor, KEY_TORTURE_REASON_INDEX(), mind.whipping_reason)
     MarkTortureDamage(slaveActor, mind)
 EndFunction
 
-; The slave's open DOM punishment reasons (DOM_Mind next reasons), no duplicates / "no reason".
+; What to show for a DOM reason name: DOM's placeholder names ("undefined020") as punishment_reason.json names that
+; index ("refusing to masturbate"), "" when unknown; other names unchanged (SkyrimNet_DOM_Main.Get_Punishment_Label).
+String Function ReasonLabel(String reason) global
+    SkyrimNet_DOM_Main main = Game.GetFormFromFile(0x800, "SkyrimNet_DOM.esp") as SkyrimNet_DOM_Main
+    if main == None
+        return reason
+    endif
+    return main.Get_Punishment_Label(reason)
+EndFunction
+
+; The slave's open DOM punishment reasons (DOM_Mind next reasons), no duplicates / "no reason" / unnamed placeholders.
 String[] Function OpenPunishReasons(Actor slaveActor) global
     String[] reasons = PapyrusUtil.StringArray(0)
     DOM_Actor slave = GetSlave("SkyrimNet_DOM_API", "OpenPunishReasons", slaveActor)
@@ -268,7 +359,9 @@ String[] Function OpenPunishReasons(Actor slaveActor) global
     int i = 0
     while i < n
         String reason = mind.GetNextPunishmentReason(i)
-        if reason != "" && reason != "no reason" && reasons.Find(reason) < 0
+        if reason != "" && ReasonLabel(reason) == ""
+            Trace("OpenPunishReasons", "skipping DOM placeholder reason " + reason)
+        elseif reason != "" && reason != "no reason" && reasons.Find(reason) < 0
             reasons = PapyrusUtil.PushString(reasons, reason)
         endif
         i += 1
@@ -283,6 +376,35 @@ String Function RandomOpenReason(Actor slaveActor) global
         return REASON_BAD_SLAVE()
     endif
     return reasons[Utility.RandomInt(0, reasons.Length - 1)]
+EndFunction
+
+; DOM reason indices that DOM_Actor.CorrectBehaviour turns into an order. It runs on every punishment hit with
+; mind.whipping_reason: 2 strip, 10 sweep, 15 pose, 16 wait, 20 masturbate, 22 strip, 25 follow, 30 work, 32 crawl.
+Bool Function IsCorrectingReasonIndex(Int index) global
+    return index == 2 || index == 10 || index == 15 || index == 16 || index == 20 || index == 22 || index == 25 \
+        || index == 30 || index == 32
+EndFunction
+
+; The reason a pain punishment carries while the player's reason ring is queued or open (StartTortureReason). This is
+; a random open reason that DOM does not act on, else "being a bad slave". A correcting reason here made DOM order the
+; slave before the pick: on 2026-12-01 Coralyn was ordered to masturbate (index 20), then the player picked "crying".
+String Function ProvisionalTortureReason(Actor slaveActor) global
+    SkyrimNet_DOM_Main main = Game.GetFormFromFile(0x800, "SkyrimNet_DOM.esp") as SkyrimNet_DOM_Main
+    String[] reasons = OpenPunishReasons(slaveActor)
+    String[] neutral = PapyrusUtil.StringArray(0)
+    int i = 0
+    while i < reasons.Length
+        if main && main.Has_Punishment_Reason(reasons[i]) && IsCorrectingReasonIndex(main.Get_Punishment_To_Index(reasons[i]))
+            Trace("ProvisionalTortureReason", "skipping correcting reason " + reasons[i])
+        else
+            neutral = PapyrusUtil.PushString(neutral, reasons[i])
+        endif
+        i += 1
+    endwhile
+    if neutral.Length == 0
+        return REASON_BAD_SLAVE()
+    endif
+    return neutral[Utility.RandomInt(0, neutral.Length - 1)]
 EndFunction
 
 ; subject + punishment_reason.json description + superior ("she refused to comply with the sexual demands of Bob");
@@ -321,12 +443,14 @@ Function ApplyTortureReason(Actor torturer, Actor slaveActor, String reason) glo
     if reason != "no reason"
         why = ReasonClause(torturer, slaveActor, reason, pronoun)
         if why == ""
-            why = "of " + reason
+            why = "of " + ReasonLabel(reason)
         endif
         why = " because " + why
     endif
     String msg = torturer.GetDisplayName() + " is punishing " + slaveActor.GetDisplayName() + why + "."
     Trace("ApplyTortureReason", "index:" + mind.whipping_reason + " active:" + mind.whipping_active + " " + msg)
+    ; Injury Engine ends its torture narration with the reason (names only), so the slave can answer to it
+    SetNarrationReason(slaveActor, torturer, TortureReasonSentence(torturer, slaveActor, reason))
     SkyrimNetApi.RegisterEvent("dom_torture_punish", msg, torturer, slaveActor)
 EndFunction
 
@@ -352,7 +476,11 @@ Function ApplyRapeReason(Actor rapist, Actor slaveActor, String reason) global
     else
         mind.current_punishment_reason = main.Get_Punishment_To_Index(REASON_BAD_SLAVE())
     endif
-    mind.current_punishment_reason_name = reason
+    String label = ReasonLabel(reason)
+    if label == ""
+        label = reason
+    endif
+    mind.current_punishment_reason_name = label
     String pronoun = "he"
     if slaveActor.GetLeveledActorBase().GetSex() == 1
         pronoun = "she"
@@ -361,7 +489,7 @@ Function ApplyRapeReason(Actor rapist, Actor slaveActor, String reason) global
     if reason != "no reason"
         why = ReasonClause(rapist, slaveActor, reason, pronoun)
         if why == ""
-            why = "of " + reason
+            why = "of " + ReasonLabel(reason)
         endif
         why = " because " + why
     endif
@@ -382,6 +510,11 @@ Function PanelPunishReasons(Actor slaveActor) global
     if !slave || !slave.mind
         return
     endif
+    ; The panel's reason is picked on the DOM wheel's Reason ring (SkyrimNet_DOM_Menu.OnPunishReasonPick).
+    SkyrimNet_DOM_Menu menu = Game.GetFormFromFile(0x800, "SkyrimNet_DOM.esp") as SkyrimNet_DOM_Menu
+    if menu && menu.WheelReady()
+        SkyrimNet_SexLab_OrgasmEngine.SetReasonPicker(slaveActor, menu.PUNISH_REASON_PICK_EVENT)
+    endif
     String[] reasons = OpenPunishReasons(slaveActor)
     Actor superior = slave.mind.actor_owner
     if superior == None
@@ -392,7 +525,7 @@ Function PanelPunishReasons(Actor slaveActor) global
     while i < reasons.Length
         String text = ReasonClause(superior, slaveActor, reasons[i], slave_name)
         if text == ""
-            text = slave_name + " is to be punished for " + reasons[i]
+            text = slave_name + " is to be punished for " + ReasonLabel(reasons[i])
         endif
         StorageUtil.StringListAdd(slaveActor, KEY_PANEL_TEXT(), text)
         StorageUtil.StringListAdd(slaveActor, KEY_PANEL_NAME(), reasons[i])
@@ -400,6 +533,50 @@ Function PanelPunishReasons(Actor slaveActor) global
         i += 1
     endwhile
     Trace("PanelPunishReasons", slave_name + " reasons:" + reasons.Length)
+EndFunction
+
+; Reason ring pick for the SkyrimNet_SexLab Punish panel (Dispatch reason|panel): the panel reopens with the reason's
+; panel text (as PanelPunishReasons words it), recorded so PanelPunished maps it back. Custom text is its own reason;
+; random rolls an open one.
+Function PanelReasonPicked(Actor slaveActor, String reason, String customText) global
+    if slaveActor == None
+        SkyrimNet_SexLab_WebUI.Punish_Reopen("")
+        return
+    endif
+    String text
+    String name
+    if customText != ""
+        text = customText
+        name = customText
+    else
+        if reason == "random" || reason == ""
+            reason = RandomOpenReason(slaveActor)
+        endif
+        name = reason
+        if reason == "no reason"
+            text = reason
+        else
+            DOM_Actor slave = GetSlave("SkyrimNet_DOM_API", "PanelReasonPicked", slaveActor)
+            Actor superior = None
+            if slave && slave.mind
+                superior = slave.mind.actor_owner
+            endif
+            if superior == None
+                superior = Game.GetPlayer()
+            endif
+            String slave_name = slaveActor.GetDisplayName()
+            text = ReasonClause(superior, slaveActor, reason, slave_name)
+            if text == ""
+                text = slave_name + " is to be punished for " + ReasonLabel(reason)
+            endif
+        endif
+    endif
+    if text != "no reason" && StorageUtil.StringListFind(slaveActor, KEY_PANEL_TEXT(), text) < 0
+        StorageUtil.StringListAdd(slaveActor, KEY_PANEL_TEXT(), text)
+        StorageUtil.StringListAdd(slaveActor, KEY_PANEL_NAME(), name)
+    endif
+    Trace("PanelReasonPicked", slaveActor.GetDisplayName() + " " + name + " -> '" + text + "'")
+    SkyrimNet_SexLab_WebUI.Punish_Reopen(text)
 EndFunction
 
 ; SkyrimNet_SexLab Punish panel (C++ OrgasmEngine::PunishNarrated, before the hit): a DOM text -> that reason,

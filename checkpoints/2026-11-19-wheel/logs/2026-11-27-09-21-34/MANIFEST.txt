@@ -1,0 +1,5 @@
+276039 2026-11-27 09:20:25 /c/Users/bhuff/OneDrive/Documents/my games/Skyrim Special Edition/Logs/Script/Papyrus.0.log
+76843 2026-11-27 09:20:27 /c/Users/bhuff/OneDrive/Documents/my games/Skyrim Special Edition/SKSE/SkyrimNet_DOM.log
+402478 2026-11-27 09:20:27 /c/Users/bhuff/OneDrive/Documents/my games/Skyrim Special Edition/SKSE/Magelight.log
+2497910 2026-11-27 09:20:28 /c/Users/bhuff/OneDrive/Documents/my games/Skyrim Special Edition/SKSE/SkyrimNet.log
+448912 2026-11-27 09:20:26 /c/Users/bhuff/OneDrive/Documents/my games/Skyrim Special Edition/SKSE/SkyrimNet_SexLab.log

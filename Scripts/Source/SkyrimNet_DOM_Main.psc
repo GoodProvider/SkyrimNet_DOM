@@ -14,6 +14,7 @@ EndFunction
 String PUNISHMENT_DEFAULT_REASON = "no reason"
 int punishment_to_index = 0 
 int punishment_to_description = 0
+int punishment_index_to_label = 0 ; JIntMap index -> punishment_reason.json primary reason (Get_Punishment_Label)
 int punishment_default_index = 0
 
 ; Optional DD support
@@ -231,6 +232,11 @@ Function Load_Punishment_Reasons(String fname)
     endif
     punishment_to_description = JMap.object()
     JValue.retain(punishment_to_description)
+    if punishment_index_to_label != 0
+        JValue.release(punishment_index_to_label)
+    endif
+    punishment_index_to_label = JIntMap.object()
+    JValue.retain(punishment_index_to_label)
 
     int punishments = JValue.readFromFile(fname)
     if punishments == 0
@@ -246,6 +252,9 @@ Function Load_Punishment_Reasons(String fname)
         int index = JValue.solveInt(punishments, "["+i+"].index", -1)
         if reason != "" && index >= 0
             Register_Punishment_Reason(reason, index, description)
+            if !JIntMap.hasKey(punishment_index_to_label, index)
+                JIntMap.setStr(punishment_index_to_label, index, reason)
+            endif
             int aliases = JValue.solveObj(punishments, "["+i+"].aliases")
             if aliases != 0
                 int acount = JArray.count(aliases)
@@ -259,6 +268,20 @@ Function Load_Punishment_Reasons(String fname)
         endif
         i += 1
     endwhile
+EndFunction
+
+; What to show for a DOM reason name. DOM's PunishmentReasons.json has placeholder names ("undefined020" for index 20,
+; which DOM's code raises as "refusing to masturbate"): those show punishment_reason.json's name for the index, or ""
+; when it has none (callers skip the reason). Other names come back unchanged. The value sent to DOM stays DOM's name.
+String Function Get_Punishment_Label(String name)
+    if StringUtil.Find(name, "undefined") != 0
+        return name
+    endif
+    int index = JMap.getInt(punishment_to_index, name, -1)
+    if index < 0 || punishment_index_to_label == 0
+        return ""
+    endif
+    return JIntMap.getStr(punishment_index_to_label, index, "")
 EndFunction
 
 ; Description of reason only ("" when punishment_reason.json does not know it; no default fallback)
